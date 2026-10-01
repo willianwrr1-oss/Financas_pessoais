@@ -1,0 +1,100 @@
+name: Gerar APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Exigir repositório privado
+        if: ${{ github.event.repository.private == false }}
+        run: |
+          echo "::error::Este repositório é público e a chave de assinatura ficaria exposta. Em Settings > Danger Zone > Change visibility, torne-o privado e rode de novo."
+          exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Criar a chave de assinatura (só na primeira vez)
+        run: |
+          if [ ! -f signing/release.jks ]; then
+            mkdir -p signing
+            PASS=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore signing/release.jks -alias meubolso \
+              -keyalg RSA -keysize 2048 -validity 36500 \
+              -storepass "$PASS" -keypass "$PASS" \
+              -dname "CN=Meu Bolso, O=Pessoal, C=BR"
+            echo "$PASS" > signing/senha.txt
+            git config user.name "github-actions"
+            git config user.email "actions@github.com"
+            git add signing
+            git commit -m "Chave de assinatura do app"
+            git push
+          fi
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Preparar o projeto Android
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          cp node_modules/@capacitor/core/dist/capacitor.js www/capacitor.js
+          sed -i 's#</head>#<script src="capacitor.js"></script></head>#' www/index.html
+          grep -c 'capacitor.js' www/index.html
+          npx cap add android
+          pip install pillow
+          RUN=${{ github.run_number }} python3 patch_android.py
+          npx cap sync android
+
+      - name: Aceitar licenças do Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
+
+      - name: Compilar
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Assinar o APK
+        run: |
+          APK=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          PASS=$(cat signing/senha.txt)
+          "$BT/zipalign" -p -f 4 "$APK" alinhado.apk
+          "$BT/apksigner" sign --ks signing/release.jks --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --out meubolso.apk alinhado.apk
+          "$BT/apksigner" verify meubolso.apk
+
+      - name: Guardar o APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: meubolso-apk
+          path: meubolso.apk
+
+      - name: Publicar na aba Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ github.run_number }}" meubolso.apk \
+            --title "Meu Bolso v${{ github.run_number }}" \
+            --notes "APK assinado. Baixe o arquivo meubolso.apk abaixo e instale por cima da versão anterior."

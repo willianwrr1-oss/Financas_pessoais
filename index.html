@@ -828,7 +828,7 @@ function vOpt(){
 <section class="card opt"><h3>Backup automático do banco de dados</h3><p>As cópias são feitas enquanto o app está aberto (o navegador não deixa apps web rodarem em segundo plano).</p>
  <div class="fld" style="margin-top:0"><label for="b_e">Frequência</label><select id="b_e" class="inp" data-f="bkEvery"><option value="0" ${!bk.every?'selected':''}>Desligado</option><option value="6" ${bk.every===6?'selected':''}>A cada 6 horas</option><option value="12" ${bk.every===12?'selected':''}>A cada 12 horas</option></select></div>
  <div class="fld"><label for="b_d">Onde salvar</label><select id="b_d" class="inp" data-f="bkDest"><option value="internal" ${bk.dest==='internal'?'selected':''}>Neste aparelho (cópias internas do app)</option><option value="file" ${bk.dest==='file'?'selected':''}>Arquivo .json (Drive, Downloads, compartilhar)</option>${S.dirOK?`<option value="folder" ${bk.dest==='folder'?'selected':''}>Pasta que eu escolher</option>`:''}</select></div>
- ${bk.dest==='folder'&&S.dirOK?`<div class="row" style="margin-bottom:10px"><button class="btn sm" data-a="bkpick">Escolher pasta</button><span class="hint" style="align-self:center;margin:0">${bk.dirName?esc(bk.dirName):'nenhuma pasta escolhida'}</span></div>`:''}
+ ${bk.dest==='folder'&&S.dirOK?`<div class="row" style="margin-bottom:6px"><button class="btn sm" data-a="bkpick">${bk.dirName?'Trocar pasta':'Escolher pasta'}</button><span class="hint" style="align-self:center;margin:0">${bk.dirName?esc(bk.dirName):'nenhuma pasta escolhida'}</span></div>${NATIVE?'<div class="hint" style="margin:0 0 10px">A cada backup, o app grava um arquivo novo nessa pasta e mantém os 10 mais recentes.</div>':''}`:''}
  ${!S.dirOK?'<div class="hint" style="margin-top:0">O Android não permite que o app grave numa pasta fixa. Para guardar fora do app, use “Arquivo .json”: quando o backup vencer, o app pede um toque e abre o menu de compartilhamento (Drive, Arquivos, e-mail).</div>':''}
  <div class="kv"><span>Última cópia interna</span><b>${fmtTs(bk.lastSnap)}</b></div><div class="kv"><span>Último arquivo externo</span><b>${fmtTs(bk.lastExt)}</b></div><div class="kv"><span>Próxima cópia</span><b>${nxt}</b></div>
  <div class="row" style="margin-top:12px"><button class="btn primary sm" data-a="bknow">Fazer backup agora</button><button class="btn sm" data-a="bkshare">Enviar para o Drive / compartilhar</button></div>
@@ -841,7 +841,7 @@ function vOpt(){
 <section class="card opt"><h3>Notificações</h3><p>Estado: <b>${perm==='granted'?'permitidas':perm==='denied'?'bloqueadas':perm==='unsupported'?'indisponíveis neste navegador':'ainda não permitidas'}</b>. ${NATIVE?'Os alertas das contas fixas são agendados no próprio Android e chegam na hora marcada, mesmo com o app fechado.':'Os alertas das contas fixas disparam enquanto o app está aberto ou em segundo plano recente; para garantir aviso com o app fechado, exporte os lembretes para o calendário na aba Fixas.'}</p><div class="row">${perm==='default'?'<button class="btn sm primary" data-a="notif">Permitir notificações</button>':''}${perm==='granted'?'<button class="btn sm" data-a="notiftest">Enviar teste</button>':''}</div></section>
 <section class="card opt"><h3>Armazenamento</h3><div class="kv"><span>Dados protegidos contra limpeza automática</span><b>${S.persisted==null?'—':S.persisted?'Sim':'Não'}</b></div><div class="kv"><span>Lançamentos</span><b>${D.tx.length}</b></div><div class="kv"><span>Contas fixas</span><b>${D.fixed.length}</b></div><p style="margin-top:10px">Os dados ficam só neste aparelho e neste endereço do app. Limpar os dados do navegador ou desinstalar o app apaga tudo, por isso mantenha o backup em dia.</p></section>
 <section class="card opt"><h3>Zona de risco</h3><p>Apaga todos os lançamentos, contas fixas e configurações deste aparelho.</p><button class="btn danger" data-a="wipe">Apagar todos os dados</button></section>
-<div class="hint" style="text-align:center">Meu Bolso · versão 1.4${NATIVE?' (app Android)':''}</div>
+<div class="hint" style="text-align:center">Meu Bolso · versão 1.5${NATIVE?' (app Android)':''}</div>
 <div class="endpad"></div></div>`;
 }
 
@@ -895,6 +895,7 @@ function saveSnap(){
  DB.set('snaps',S.snaps);D.cfg.backup.lastSnap=now;
 }
 async function writeFolder(gesture){
+ if(NATIVE){const bf=PL('BackupFolder');if(!bf)return false;try{await bf.write({name:backupName(),data:JSON.stringify(exportObj())});return true}catch(e){return false}}
  try{
   const h=await DB.get('dirHandle');if(!h)return false;
   let p=await h.queryPermission({mode:'readwrite'});
@@ -948,6 +949,7 @@ async function refreshNative(){
  const ln=PL('LocalNotifications');if(!ln)return;
  try{const r=await ln.checkPermissions();S.nperm=r.display==='granted'?'granted':r.display==='denied'?'denied':'default'}catch(e){}
  try{const x=await ln.checkExactNotificationSetting();S.nexact=x.exact_alarm}catch(e){S.nexact='granted'}
+ try{const bf=PL('BackupFolder');if(bf){const st=await bf.status();S.dirConfigured=!!st.configured;if(st.configured&&!D.cfg.backup.dirName){D.cfg.backup.dirName=st.name}}}catch(e){}
  if(!S.ov.length&&(S.tab==='fix'||S.tab==='opt'))render();
 }
 async function syncNative(){
@@ -1204,8 +1206,19 @@ const ACT={
  aitips(el){askClaude(promptTips(),$('#aitxt'),el)},
  bknow(){backupNow()},
  async bkshare(){const r=await saveFile(backupName(),JSON.stringify(exportObj()),'application/json',{share:true});if(r==='ok'){D.cfg.backup.lastExt=Date.now();D.cfg.backup.pending=false;persist();showBkBar();toast('Backup enviado');if(S.tab==='opt')render()}else if(r!=='declined')toast('Não foi possível salvar o arquivo')},
- async bkpend(){const ok=await externalBackup(true);if(ok){persist();showBkBar();toast('Backup salvo');if(S.tab==='opt')render()}else toast('Não foi possível concluir o backup')},
- async bkpick(){try{const h=await window.showDirectoryPicker({mode:'readwrite'});await DB.set('dirHandle',h);D.cfg.backup.dirName=h.name;persist();render();toast('Pasta selecionada')}catch(e){}},
+ async bkpend(){const ok=await externalBackup(true);if(!ok&&NATIVE&&D.cfg.backup.dest==='folder'){ACT.bkpick();return}if(ok){persist();showBkBar();toast('Backup salvo');if(S.tab==='opt')render()}else toast('Não foi possível concluir o backup')},
+ async bkpick(){
+  if(NATIVE){
+   const bf=PL('BackupFolder');if(!bf)return;
+   try{
+    const r=await bf.pick(),bk=D.cfg.backup;bk.dirName=r.name;bk.dest='folder';if(!bk.every)bk.every=12;
+    const ok=await writeFolder(true);if(ok){bk.lastExt=Date.now();bk.pending=false}else bk.pending=true;
+    persist();showBkBar();render();
+    toast(ok?'Pasta definida. Backup de teste salvo.':'Pasta definida, mas a gravação de teste falhou.');
+   }catch(e){if(!/cancel/i.test(String((e&&e.message)||e)))toast('Não foi possível usar essa pasta')}
+   return;
+  }
+  try{const h=await window.showDirectoryPicker({mode:'readwrite'});await DB.set('dirHandle',h);D.cfg.backup.dirName=h.name;persist();render();toast('Pasta selecionada')}catch(e){}},
  imp(){$('#impf').click()},
  snaprestore(el){const s=S.snaps[+el.dataset.i];if(!s)return;try{importObject(JSON.parse(s.json),'Cópia de '+fmtTs(s.ts)+'.')}catch(e){toast('Cópia ilegível')}},
  async pdf(el){el.disabled=true;toast('Gerando PDF…');try{const blob=await makePDF(),r=await saveFile(`meubolso-relatorio-${S.ym}.pdf`,blob,'application/pdf');toast(r==='ok'?'Relatório gerado':r==='declined'?'Cancelado':'Não foi possível salvar o PDF')}catch(e){toast('Erro ao gerar o PDF')}el.disabled=false},
@@ -1263,12 +1276,11 @@ async function boot(){
  D.cfg={...CFG0(),...(cfg||{})};D.cfg.backup={...CFG0().backup,...((cfg&&cfg.backup)||{})};if(!Array.isArray(D.cfg.notified))D.cfg.notified=[];if(!Array.isArray(D.cfg.cats))D.cfg.cats=[];if(!Array.isArray(D.cfg.removed))D.cfg.removed=[];
  rebuildCats();applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',THEME.name)}catch(e){}
  S.snaps=Array.isArray(snaps)?snaps:[];
- S.dirOK=typeof window.showDirectoryPicker==='function'&&window.top===window.self;
+ S.dirOK=NATIVE?true:(typeof window.showDirectoryPicker==='function'&&window.top===window.self);
  render();registerSW();initCaps();
  if(NATIVE){const sb=PL('SystemBars');if(sb)sb.setStyle({style:'DARK',bar:'StatusBar'}).catch(()=>{});refreshNative().then(syncNative);document.addEventListener('resume',()=>refreshNative().then(syncNative))}
  if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().then(p=>{S.persisted=p;if(S.tab==='opt'&&!S.ov.length)render()}).catch(()=>{})}
- S.dirOK=S.dirOK&&!NATIVE;
- if(!ok)setTimeout(()=>toast('Armazenamento local indisponível: os dados valem só até fechar o app'),800);
+  if(!ok)setTimeout(()=>toast('Armazenamento local indisponível: os dados valem só até fechar o app'),800);
  checkAlerts();autoBackupTick();showBkBar();scheduleTriggers();
  setInterval(()=>{checkAlerts();autoBackupTick()},60000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkAlerts();autoBackupTick()}});

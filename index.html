@@ -287,7 +287,8 @@ const DB={db:null,mem:{},
  set(k,v){if(!this.db){this.mem[k]=v;return Promise.resolve()}return new Promise(res=>{try{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();t.onabort=()=>res()}catch(e){res()}})}
 };
 const D={tx:[],fixed:[],cfg:{}};
-const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],theme:'roxo'});
+const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],theme:'roxo',interest:{}});
+const interestOf=y=>Math.max(0,Math.round(((D.cfg.interest||{})[String(y)])||0));
 const NATIVE=!!(window.Capacitor&&typeof Capacitor.isNativePlatform==='function'&&Capacitor.isNativePlatform());
 const _pl={};
 const PL=n=>{if(!NATIVE||typeof Capacitor.registerPlugin!=='function')return null;try{return _pl[n]||(_pl[n]=Capacitor.registerPlugin(n))}catch(e){return null}};
@@ -458,17 +459,20 @@ function savYear(year){
   if(ty<y){banks[b].prior+=amt;opening+=amt}
   else{const m=t.date.slice(0,7);banks[b].m[m]=(banks[b].m[m]||0)+amt;months[m]=(months[m]||0)+amt}
  }
+ let priorJ=0;for(const k of Object.keys(D.cfg.interest||{}))if(+k<+year)priorJ+=interestOf(k);
+ const J=interestOf(year);opening+=priorJ;
  const ms=Object.keys(months).sort();
  for(const b in banks){banks[b].total=banks[b].prior+Object.values(banks[b].m).reduce((a,c)=>a+c,0)}
  const list=Object.entries(banks).filter(([,o])=>o.prior!==0||Object.keys(o.m).length).sort((a,b)=>b[1].total-a[1].total);
- return{opening,months:ms,mtot:months,banks:list,end:opening+ms.reduce((a,m)=>a+months[m],0)};
+ return{opening,priorJ,juros:J,months:ms,mtot:months,banks:list,end:opening+ms.reduce((a,m)=>a+months[m],0)+J};
 }
 function simulate(year,rate,futureDep){
  const sy=savYear(year),cur=todayStr(),curYM=cur.slice(0,7);let bal=sy.opening,interest=0,dep=0;const series=[];
+ const J=sy.juros,lastAct=+year<+curYM.slice(0,4)?`${year}-12`:+year===+curYM.slice(0,4)?curYM:'';
  for(let m=1;m<=12;m++){
   const ym=`${year}-${pad(m)}`,actual=ym<=curYM;
   const flow=actual?(sy.mtot[ym]||0):futureDep;
-  const it=Math.round(Math.max(bal,0)*rate/100);
+  const it=actual&&J>0?(ym===lastAct?J:0):Math.round(Math.max(bal,0)*rate/100);
   bal+=it+flow;interest+=it;if(flow>0)dep+=flow;
   series.push({ym,flow,bal,actual});
  }
@@ -698,11 +702,12 @@ function vSav(){
  let dep=0,res=0;for(const t of D.tx)if(t.sav&&t.date.startsWith(String(y)))t.mov==='credito'?dep+=t.v:res+=t.v;
  const cell=v=>v?`<span class="${v<0?'neg':''}">${fmtN(v)}</span>`:'<span class="mut">–</span>';
  const hasPrior=sy.opening!==0||sy.banks.some(([,o])=>o.prior!==0);
- const table=sy.banks.length?`<div class="tbl-w"><table class="tb"><thead><tr><th>Mês</th>${sy.banks.map(([b])=>`<th>${esc(b)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${hasPrior?`<tr><td>Até ${y-1}</td>${sy.banks.map(([,o])=>`<td>${cell(o.prior)}</td>`).join('')}<td><b>${fmtN(sy.opening)}</b></td></tr>`:''}${sy.months.map(m=>`<tr><td>${MES[+m.slice(5,7)-1]}</td>${sy.banks.map(([,o])=>`<td>${cell(o.m[m])}</td>`).join('')}<td><b>${fmtN(sy.mtot[m])}</b></td></tr>`).join('')}<tr class="tot"><td>Total</td>${sy.banks.map(([,o])=>`<td>${fmtN(o.total)}</td>`).join('')}<td>${fmtN(sy.end)}</td></tr></tbody></table></div><div class="hint">Valores em R$. Meses sem movimentação e bancos sem depósitos ficam ocultos. Resgates aparecem em vermelho.</div>`
+ const table=sy.banks.length?`<div class="tbl-w"><table class="tb"><thead><tr><th>Mês</th>${sy.banks.map(([b])=>`<th>${esc(b)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${hasPrior?`<tr><td>Até ${y-1}${sy.priorJ>0?' (com juros)':''}</td>${sy.banks.map(([,o])=>`<td>${cell(o.prior)}</td>`).join('')}<td><b>${fmtN(sy.opening)}</b></td></tr>`:''}${sy.months.map(m=>`<tr><td>${MES[+m.slice(5,7)-1]}</td>${sy.banks.map(([,o])=>`<td>${cell(o.m[m])}</td>`).join('')}<td><b>${fmtN(sy.mtot[m])}</b></td></tr>`).join('')}${sy.juros>0?`<tr><td>Juros</td>${sy.banks.map(()=>'<td><span class="mut">–</span></td>').join('')}<td><b>${fmtN(sy.juros)}</b></td></tr>`:''}<tr class="tot"><td>Total</td>${sy.banks.map(([,o])=>`<td>${fmtN(o.total)}</td>`).join('')}<td>${fmtN(sy.end)}</td></tr></tbody></table></div><div class="hint">Valores em R$. Meses sem movimentação e bancos sem depósitos ficam ocultos. Resgates aparecem em vermelho. Os juros digitados entram só no total.</div>`
   :`<div class="empty">Nenhum depósito na poupança até ${y}.<br>Cadastre um lançamento marcando <b>Poupança</b>.</div>`;
  const steps=[];
  if(sy.opening!==0)steps.push({l:'Início',l2:'até '+(y-1),v:sy.opening,t:'total'});
  sy.months.forEach(m=>steps.push({l:MESC[+m.slice(5,7)-1],v:sy.mtot[m],t:'delta'}));
+ if(sy.juros>0)steps.push({l:'Juros',v:sy.juros,t:'delta'});
  if(steps.length)steps.push({l:'Saldo',l2:'final',v:sy.end,t:'total'});
  const sim=simulate(y,rate,S.simDep||0),hasFuture=y>+curYM.slice(0,4)||(y===+curYM.slice(0,4)&&+curYM.slice(5,7)<12);
  const labels=sim.series.map(s=>MESC[+s.ym.slice(5,7)-1]);
@@ -711,7 +716,8 @@ function vSav(){
  const sc=[['Conservador (metade)',.5],['Base (média)',1],['Otimista (+25%)',1.25]].map(([n,k])=>[n,simulate(y,rate,Math.round((S.simDep||0)*k)).end]);
  return `<div class="scr-h" style="padding-bottom:62px"><div class="top" style="margin-bottom:12px"><h2 style="font-size:22px">Poupança</h2></div>${yearNav()}</div>
 <div class="body pull">
-<section class="card"><div class="grid2"><div><div class="k">Saldo acumulado em ${y}</div><div class="v sav">${fmt(sy.end)}</div></div><div><div class="k">Saldo inicial (anos anteriores)</div><div class="v">${fmt(sy.opening)}</div></div><div><div class="k">Depositado em ${y}</div><div class="v sm pos">${fmt(dep)}</div></div><div><div class="k">Resgatado em ${y}</div><div class="v sm neg">${fmt(res)}</div></div></div></section>
+<section class="card"><div class="grid2"><div><div class="k">Saldo acumulado em ${y}</div><div class="v sav">${fmt(sy.end)}</div></div><div><div class="k">Saldo inicial (anos anteriores)</div><div class="v">${fmt(sy.opening)}</div></div><div><div class="k">Depositado em ${y}</div><div class="v sm pos">${fmt(dep)}</div></div><div><div class="k">Resgatado em ${y}</div><div class="v sm neg">${fmt(res)}</div></div><div><div class="k">Juros em ${y}</div><div class="v sm pos">${fmt(sy.juros)}</div></div></div></section>
+<section class="card"><h2>Juros de ${y}</h2><div class="fld" style="margin:0"><label for="j_v">Juros recebidos no ano (R$)</label><input id="j_v" class="inp money" data-f="juros" data-mask="money" inputmode="numeric" placeholder="0,00" value="${sy.juros?fmtN(sy.juros):''}"></div><div class="hint">O valor fica salvo e é somado ao saldo acumulado. Quando os juros mudarem, digite o novo valor aqui.${sy.priorJ>0?` Os juros de anos anteriores (${fmt(sy.priorJ)}) já estão no saldo inicial.`:''}</div></section>
 <div class="sech"><h2>Depósitos por banco e mês</h2></div>${table}
 <div class="sech" style="margin-top:18px"><h2>Evolução (cascata)</h2></div>
 <section class="card">${steps.length?waterfallSvg(steps)+'<div class="legend"><span><i style="background:var(--p)"></i>Saldo</span><span><i style="background:#0FA36B"></i>Depósito líquido</span><span><i style="background:#E5334B"></i>Resgate líquido</span></div>':'<div class="empty">O gráfico aparece quando houver movimentação na poupança.</div>'}</section>
@@ -841,7 +847,7 @@ function vOpt(){
 <section class="card opt"><h3>Notificações</h3><p>Estado: <b>${perm==='granted'?'permitidas':perm==='denied'?'bloqueadas':perm==='unsupported'?'indisponíveis neste navegador':'ainda não permitidas'}</b>. ${NATIVE?'Os alertas das contas fixas são agendados no próprio Android e chegam na hora marcada, mesmo com o app fechado.':'Os alertas das contas fixas disparam enquanto o app está aberto ou em segundo plano recente; para garantir aviso com o app fechado, exporte os lembretes para o calendário na aba Fixas.'}</p><div class="row">${perm==='default'?'<button class="btn sm primary" data-a="notif">Permitir notificações</button>':''}${perm==='granted'?'<button class="btn sm" data-a="notiftest">Enviar teste</button>':''}</div></section>
 <section class="card opt"><h3>Armazenamento</h3><div class="kv"><span>Dados protegidos contra limpeza automática</span><b>${S.persisted==null?'—':S.persisted?'Sim':'Não'}</b></div><div class="kv"><span>Lançamentos</span><b>${D.tx.length}</b></div><div class="kv"><span>Contas fixas</span><b>${D.fixed.length}</b></div><p style="margin-top:10px">Os dados ficam só neste aparelho e neste endereço do app. Limpar os dados do navegador ou desinstalar o app apaga tudo, por isso mantenha o backup em dia.</p></section>
 <section class="card opt"><h3>Zona de risco</h3><p>Apaga todos os lançamentos, contas fixas e configurações deste aparelho.</p><button class="btn danger" data-a="wipe">Apagar todos os dados</button></section>
-<div class="hint" style="text-align:center">Meu Bolso · versão 1.5${NATIVE?' (app Android)':''}</div>
+<div class="hint" style="text-align:center">Meu Bolso · versão 1.6${NATIVE?' (app Android)':''}</div>
 <div class="endpad"></div></div>`;
 }
 
@@ -885,7 +891,7 @@ async function saveFile(name,data,mime,opt={}){
  if(opt.share&&navigator.canShare){try{const file=new File([blob],name,{type:mime});if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return 'ok'}}catch(e){if(e&&e.name==='AbortError')return 'declined'}}
  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return 'ok'}catch(e){return 'error'}
 }
-const exportObj=()=>({app:'meubolso',version:1,exportedAt:new Date().toISOString(),tx:D.tx,fixed:D.fixed,cfg:{goal:D.cfg.goal,yield:D.cfg.yield,theme:D.cfg.theme,cats:D.cfg.cats||[],removed:D.cfg.removed||[]}});
+const exportObj=()=>({app:'meubolso',version:1,exportedAt:new Date().toISOString(),tx:D.tx,fixed:D.fixed,cfg:{goal:D.cfg.goal,yield:D.cfg.yield,theme:D.cfg.theme,cats:D.cfg.cats||[],removed:D.cfg.removed||[],interest:D.cfg.interest||{}}});
 const backupName=()=>{const d=new Date();return `meubolso-backup-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`};
 
 /* ================= backup ================= */
@@ -936,6 +942,7 @@ function importObject(o,label){
  dlg('Substituir dados atuais?',`${label}\nContém ${tx.length} lançamentos e ${fx.length} contas fixas. Uma cópia interna dos dados atuais será guardada antes.`,[
   {t:'Importar e substituir',cls:'primary',fn:()=>{saveSnap();D.tx=tx;D.fixed=fx;if(o.cfg){if(o.cfg.goal)D.cfg.goal=o.cfg.goal;if(o.cfg.yield!=null)D.cfg.yield=o.cfg.yield;
    if(Array.isArray(o.cfg.cats)){const have=new Set((D.cfg.cats||[]).map(c=>c.id));D.cfg.cats=(D.cfg.cats||[]).concat(o.cfg.cats.filter(c=>c&&typeof c.id==='string'&&c.name&&['r','d','b'].includes(c.k)&&!have.has(c.id)&&!BASE_CATS.some(b=>b.id===c.id)).map(c=>({id:c.id,name:String(c.name).slice(0,32),ico:String(c.ico||'🏷️').slice(0,8),k:c.k})))}
+   if(o.cfg.interest&&typeof o.cfg.interest==='object'){const it={};for(const k of Object.keys(o.cfg.interest)){const v=Math.round(+o.cfg.interest[k]);if(/^\d{4}$/.test(k)&&Number.isFinite(v)&&v>0)it[k]=v}D.cfg.interest=it}
    if(Array.isArray(o.cfg.removed))D.cfg.removed=o.cfg.removed.filter(x=>typeof x==='string');
    if(THEMES[o.cfg.theme]){D.cfg.theme=o.cfg.theme;applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',D.cfg.theme)}catch(e){}}
    rebuildCats()}persist();render();toast('Banco de dados importado')}},
@@ -1103,7 +1110,7 @@ async function makePDF(){
  newPage();head('Poupança e economia',ymLabel(ym));
  const sy=savYear(y);sec(`Poupança em ${y}`,290);
  [['Saldo acumulado',fmt(sy.end),THEME.p],['Saldo inicial',fmt(sy.opening),'#1B1720']].forEach(([l,v,c],i)=>{const X=60+i*570;rr(X,320,550,120,18,'#F4F3F6');T(l,X+22,364,22,600,'#6D6678');T(v,X+22,416,42,800,c)});
- const steps=[];if(sy.opening!==0)steps.push({l:'Início',v:sy.opening,t:'total'});sy.months.forEach(m=>steps.push({l:MESC[+m.slice(5,7)-1],v:sy.mtot[m],t:'delta'}));if(steps.length)steps.push({l:'Saldo',v:sy.end,t:'total'});
+ const steps=[];if(sy.opening!==0)steps.push({l:'Início',v:sy.opening,t:'total'});sy.months.forEach(m=>steps.push({l:MESC[+m.slice(5,7)-1],v:sy.mtot[m],t:'delta'}));if(sy.juros>0)steps.push({l:'Juros',v:sy.juros,t:'delta'});if(steps.length)steps.push({l:'Saldo',v:sy.end,t:'total'});
  if(steps.length)wf(x,steps,80,480,W-60,800);else T('Sem movimentação na poupança neste ano.',60,520,24,500,'#6D6678');
  let yy=840;sy.banks.slice(0,8).forEach(([b,o])=>{T(b,60,yy,24,600,'#1B1720');T(fmt(o.total),W-60,yy,24,700,THEME.p,'right');yy+=40});
  yy=Math.max(yy+30,960);sec('Onde economizar no próximo mês',yy);yy+=50;
@@ -1252,6 +1259,7 @@ document.addEventListener('change',e=>{
   case 'x_time':FX.time=el.value;break;
   case 'yield':{const v=parseFloat(String(el.value).replace(',','.'));D.cfg.yield=Number.isFinite(v)?Math.min(20,Math.max(0,v)):0.5;persist();render();break}
   case 'simdep':S.simDep=+el.dataset.c||0;render();break;
+  case 'juros':{D.cfg.interest=D.cfg.interest||{};const y=S.ym.slice(0,4),v=+el.dataset.c||0;if(v>0)D.cfg.interest[y]=v;else delete D.cfg.interest[y];persist();render();toast(v>0?'Juros salvos':'Juros removidos');break}
   case 'goal':{const v=parseInt(el.value,10);D.cfg.goal=Number.isFinite(v)?Math.min(200,Math.max(1,v)):80;persist();render();break}
   case 'bkEvery':D.cfg.backup.every=+el.value;persist();render();autoBackupTick();break;
   case 'bkDest':D.cfg.backup.dest=el.value;persist();render();break;
@@ -1273,7 +1281,7 @@ async function boot(){
  const ok=await DB.open();
  const [tx,fixed,cfg,snaps]=await Promise.all([DB.get('tx'),DB.get('fixed'),DB.get('cfg'),DB.get('snaps')]);
  D.tx=Array.isArray(tx)?tx:[];D.fixed=Array.isArray(fixed)?fixed:[];
- D.cfg={...CFG0(),...(cfg||{})};D.cfg.backup={...CFG0().backup,...((cfg&&cfg.backup)||{})};if(!Array.isArray(D.cfg.notified))D.cfg.notified=[];if(!Array.isArray(D.cfg.cats))D.cfg.cats=[];if(!Array.isArray(D.cfg.removed))D.cfg.removed=[];
+ D.cfg={...CFG0(),...(cfg||{})};D.cfg.backup={...CFG0().backup,...((cfg&&cfg.backup)||{})};if(!Array.isArray(D.cfg.notified))D.cfg.notified=[];if(!Array.isArray(D.cfg.cats))D.cfg.cats=[];if(!Array.isArray(D.cfg.removed))D.cfg.removed=[];if(!D.cfg.interest||typeof D.cfg.interest!=='object')D.cfg.interest={};
  rebuildCats();applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',THEME.name)}catch(e){}
  S.snaps=Array.isArray(snaps)?snaps:[];
  S.dirOK=NATIVE?true:(typeof window.showDirectoryPicker==='function'&&window.top===window.self);

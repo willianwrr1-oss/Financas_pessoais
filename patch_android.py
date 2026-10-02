@@ -19,7 +19,7 @@ open(p, 'w', encoding='utf-8').write(s)
 p = 'android/app/build.gradle'
 s = open(p, encoding='utf-8').read()
 s, n1 = re.subn(r'versionCode \d+', 'versionCode ' + RUN, s)
-s, n2 = re.subn(r'versionName "[^"]*"', 'versionName "1.3.' + RUN + '"', s)
+s, n2 = re.subn(r'versionName "[^"]*"', 'versionName "1.4.' + RUN + '"', s)
 assert n1 == 1 and n2 == 1, 'build.gradle não alterado'
 open(p, 'w', encoding='utf-8').write(s)
 

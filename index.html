@@ -246,6 +246,7 @@ const BASE_CATS=[
  {id:'casa',name:'Casa, reformas e eletrônicos',ico:'🛋️',k:'d',flex:1},
  {id:'outros_desp',name:'Outras despesas',ico:'📦',k:'d'},
  {id:'cnpj',name:'CNPJ',ico:'🏪',k:'b'},
+ {id:'fatura',name:'Fatura do cartão',ico:'💳',k:'d'},
  {id:'alimentacao',name:'Alimentação',ico:'🍎',k:'d'},
  {id:'assinaturas',name:'Assinaturas',ico:'🔁',k:'d',flex:1}
 ];
@@ -318,11 +319,11 @@ function applyTheme(name){
 /* ================= regras de cálculo ================= */
 const txMonth=ym=>D.tx.filter(t=>t.date.startsWith(ym));
 const catOf=t=>t.sav?SAVCAT:(CATBY[t.cat]||CATBY.outros_desp);
-function stats(list){let rec=0,exp=0,card=0,dep=0,res=0;for(const t of list){if(t.sav){t.mov==='credito'?dep+=t.v:res+=t.v}else if(t.kind==='receita')rec+=t.v;else{exp+=t.v;if(t.card)card+=t.v}}return{rec,exp,card,deb:exp-card,dep,res,net:rec-exp-dep+res}}
-function carry(ym){let n=0;for(const t of D.tx){if(t.date.slice(0,7)>=ym)continue;if(t.sav)n+=t.mov==='credito'?-t.v:t.v;else n+=t.kind==='receita'?t.v:-t.v}return n}
+function stats(list){let rec=0,exp=0,card=0,dep=0,res=0;for(const t of list){if(t.card){card+=t.v;continue}if(t.sav){t.mov==='credito'?dep+=t.v:res+=t.v}else if(t.kind==='receita')rec+=t.v;else exp+=t.v}return{rec,exp,card,deb:exp,dep,res,net:rec-exp-dep+res}}
+function carry(ym){let n=0;for(const t of D.tx){if(t.date.slice(0,7)>=ym||t.card)continue;if(t.sav)n+=t.mov==='credito'?-t.v:t.v;else n+=t.kind==='receita'?t.v:-t.v}return n}
 const cardAfter=ym=>D.tx.reduce((s,t)=>s+(t.card&&t.date.slice(0,7)>ym?t.v:0),0);
-function catTotals(ym,upToDay){const o={};for(const t of D.tx){if(t.sav||t.kind!=='conta'||!t.date.startsWith(ym))continue;if(upToDay&&+t.date.slice(8,10)>upToDay)continue;o[t.cat]=(o[t.cat]||0)+t.v}return o}
-const spendOf=(ym,day)=>{let s=0;for(const t of D.tx){if(t.sav||t.kind!=='conta'||!t.date.startsWith(ym))continue;if(day&&+t.date.slice(8,10)>day)continue;s+=t.v}return s};
+function catTotals(ym,upToDay){const o={};for(const t of D.tx){if(t.sav||t.card||t.kind!=='conta'||!t.date.startsWith(ym))continue;if(upToDay&&+t.date.slice(8,10)>upToDay)continue;o[t.cat]=(o[t.cat]||0)+t.v}return o}
+const spendOf=(ym,day)=>{let s=0;for(const t of D.tx){if(t.sav||t.card||t.kind!=='conta'||!t.date.startsWith(ym))continue;if(day&&+t.date.slice(8,10)>day)continue;s+=t.v}return s};
 const incomeOf=ym=>{let s=0;for(const t of D.tx)if(!t.sav&&t.kind==='receita'&&t.date.startsWith(ym))s+=t.v;return s};
 const activeIn=(b,ym)=>ym>=b.start&&(!b.months||ym<=ymAdd(b.start,b.months-1));
 const billsFor=ym=>D.fixed.filter(b=>activeIn(b,ym)).sort((a,b)=>a.day-b.day);
@@ -551,7 +552,7 @@ function itemHtml(t){
  return `<button class="it" data-a="edit" data-id="${t.id}"><span class="ico">${c.ico}</span><span class="m"><div class="t">${esc(title)}${tags}</div><div class="s">${sub}</div></span><span class="a ${cls}">${sign} ${fmt(t.v)}</span></button>`;
 }
 function listHtml(){
- const all=txMonth(S.ym),sh=applyFilter(all);
+ const all=txMonth(S.ym).filter(t=>!t.card),sh=applyFilter(all);
  if(!all.length)return `<div class="list"><div class="empty">Nenhum lançamento em ${ymLabel(S.ym)}.<br>Toque em <b>Novo lançamento</b> para começar.</div></div>`;
  if(!sh.length)return `<div class="list"><div class="empty">Nenhum lançamento corresponde aos filtros.<br><button class="btn sm" style="margin-top:10px" data-a="freset">Limpar filtros</button></div></div>`;
  return `<div class="list">${sh.map(itemHtml).join('')}</div>`;
@@ -572,7 +573,7 @@ function dueBanner(){
 
 /* ================= início ================= */
 function vHome(){
- const ym=S.ym,st=stats(txMonth(ym)),cr=carry(ym),saldo=cr+st.net,fut=cardAfter(ym),nf=nFilters(),shown=txMonth(ym).length;
+ const ym=S.ym,st=stats(txMonth(ym)),cr=carry(ym),saldo=cr+st.net,fut=cardAfter(ym),nf=nFilters(),shown=0;
  return `<div class="hd"><div class="hrow"><div class="brand">Meu Bolso</div><div class="hsub">${ymLabel(ym)}</div></div>${monthNav()}${dueBanner()}</div>
 <div class="body pull">
 <section class="card"><h2>Resumo das finanças</h2><div class="grid2">
@@ -593,7 +594,7 @@ function filterHtml(){
  return `<div class="sheet"><div class="sh-h"><h2>Filtrar lançamentos</h2><button class="xb" data-a="close" aria-label="Fechar">✕</button></div><div class="sh-b">
  <div class="fld"><span class="lbl">Ordenar por</span><div class="chips">${ch('sort','date_desc','Data ↓ mais recente')}${ch('sort','date_asc','Data ↑ mais antiga')}${ch('sort','name_asc','Nome A–Z')}${ch('sort','name_desc','Nome Z–A')}</div></div>
  <div class="fld"><label for="fq">Nome do lançamento</label><input id="fq" class="inp" data-f="q" placeholder="Buscar por nome ou banco" value="${esc(f.q)}"></div>
- <div class="fld"><span class="lbl">Tipo de lançamento</span><div class="chips">${ch('kind','all','Todos')}${ch('kind','receita','Receitas')}${ch('kind','conta','Contas')}${ch('kind','card','Cartão')}${ch('kind','poup','Poupança')}</div></div>
+ <div class="fld"><span class="lbl">Tipo de lançamento</span><div class="chips">${ch('kind','all','Todos')}${ch('kind','receita','Receitas')}${ch('kind','conta','Contas')}${ch('kind','poup','Poupança')}</div></div>
  <div class="fld"><label for="fc">Categoria</label><select id="fc" class="inp" data-f="fcat"><option value="">Todas</option>${CATS.map(c=>`<option value="${c.id}" ${f.cat===c.id?'selected':''}>${c.ico} ${esc(c.name)}</option>`).join('')}</select></div>
  </div><div class="sh-f"><button class="btn ghost" data-a="freset">Redefinir filtros</button><button class="btn primary" data-a="close">Ver resultados</button></div></div>`;
 }
@@ -610,6 +611,8 @@ function cardHtml(){
  const chart=totY?`${lineSvg([{n:'Fatura',c:THEME.p,pts:vals,dots:1}],MESC.map(m=>m))}<div class="kv"><span>Soma das faturas em ${yr}</span><b>${fmt(totY)}</b></div><div class="kv"><span>Maior fatura</span><b>${MES[mxI]} · ${fmt(mx)}</b></div>`:`<div class="empty">Sem lançamentos no cartão em ${yr}.</div>`;
  return `<div class="scr-h"><div class="top"><button class="xb" data-a="close" aria-label="Voltar">‹</button><h2>Fatura do cartão</h2></div>${monthNav(ym,'cym','cymnow')}</div>
  <div class="body pull" style="max-width:640px;margin:0 auto"><section class="card"><div class="grid2"><div><div class="k">Fatura de ${MES[+ym.slice(5,7)-1]}</div><div class="v neg">${fmt(tot)}</div></div><div><div class="k">Resta nas próximas faturas</div><div class="v">${fmt(fut)}</div></div></div></section>
+ <button class="btn primary big" data-a="cardnew">＋ Novo lançamento no cartão</button>
+ <div class="hint" style="margin:-4px 2px 14px">As compras do cartão aparecem só aqui e não entram no saldo. Quando pagar a fatura, faça um lançamento de conta (categoria “Fatura do cartão”).</div>
  <div class="sech"><h2>Lançamentos no cartão</h2></div>
  <div class="list">${rows||'<div class="empty">Nenhum lançamento no cartão neste mês.</div>'}</div>
  <div class="sech" style="margin-top:16px"><h2>Evolução da fatura em ${yr}</h2></div><section class="card">${chart}</section>
@@ -674,7 +677,7 @@ function saveForm(){
   D.tx=D.tx.filter(x=>f.grp?x.grp!==f.grp:x.id!==f.id);
   if(old&&old.src&&list.length===1)list[0].src=old.src;
  }
- D.tx.push(...list);persist();closeTop();render();toast(f.edit?'Lançamento atualizado':'Lançamento salvo');
+ D.tx.push(...list);persist();closeTop();render();toast(f.card&&!f.sav&&f.kind==='conta'?'Salvo na fatura do cartão':f.edit?'Lançamento atualizado':'Lançamento salvo');
 }
 function askDelete(id){
  const t=D.tx.find(x=>x.id===id);if(!t)return;
@@ -741,7 +744,7 @@ function vFix(){
 ${perm==='granted'?'':`<section class="card opt"><h3>🔔 Ative os avisos</h3><p>${perm==='denied'?'As notificações estão bloqueadas para este app. Libere em Configurações do Android > Apps > Meu Bolso > Notificações.':perm==='unsupported'?'Este navegador não permite notificações. Use o calendário para receber os lembretes.':'Permita notificações para que o celular avise sobre as contas fixas.'}</p>${perm==='default'?'<button class="btn sm primary" data-a="notif">Permitir notificações</button>':''}</section>`}
 <div class="sech"><h2>Contas de ${MES[+ym.slice(5,7)-1]}</h2></div>
 <div class="list">${rows||'<div class="empty">Nenhuma conta fixa neste mês.<br>Cadastre aluguel, internet, escola e outras contas que se repetem todo mês.</div>'}</div>
-${bills.length?`<section class="card opt" style="margin-top:14px"><h3>Lembretes no calendário</h3><p>Gera um arquivo .ics com os próximos 12 vencimentos para importar em um calendário, se você quiser um segundo aviso.</p><button class="btn sm" data-a="fxics">Exportar lembretes (.ics)</button></section>`:''}
+${bills.length?`<section class="card opt" style="margin-top:14px"><h3>Lembretes no calendário</h3><p>${NATIVE?'Gera um arquivo .ics com os próximos 12 vencimentos para importar em um calendário, se você quiser um segundo aviso.':'Gera um arquivo .ics com os próximos 12 vencimentos. Importe no Google Agenda para receber o aviso mesmo com o app fechado.'}</p><button class="btn sm" data-a="fxics">Exportar lembretes (.ics)</button></section>`:''}
 <div class="endpad"></div></div>`;
 }
 let FX=null;
@@ -838,7 +841,7 @@ function vOpt(){
 <section class="card opt"><h3>Notificações</h3><p>Estado: <b>${perm==='granted'?'permitidas':perm==='denied'?'bloqueadas':perm==='unsupported'?'indisponíveis neste navegador':'ainda não permitidas'}</b>. ${NATIVE?'Os alertas das contas fixas são agendados no próprio Android e chegam na hora marcada, mesmo com o app fechado.':'Os alertas das contas fixas disparam enquanto o app está aberto ou em segundo plano recente; para garantir aviso com o app fechado, exporte os lembretes para o calendário na aba Fixas.'}</p><div class="row">${perm==='default'?'<button class="btn sm primary" data-a="notif">Permitir notificações</button>':''}${perm==='granted'?'<button class="btn sm" data-a="notiftest">Enviar teste</button>':''}</div></section>
 <section class="card opt"><h3>Armazenamento</h3><div class="kv"><span>Dados protegidos contra limpeza automática</span><b>${S.persisted==null?'—':S.persisted?'Sim':'Não'}</b></div><div class="kv"><span>Lançamentos</span><b>${D.tx.length}</b></div><div class="kv"><span>Contas fixas</span><b>${D.fixed.length}</b></div><p style="margin-top:10px">Os dados ficam só neste aparelho e neste endereço do app. Limpar os dados do navegador ou desinstalar o app apaga tudo, por isso mantenha o backup em dia.</p></section>
 <section class="card opt"><h3>Zona de risco</h3><p>Apaga todos os lançamentos, contas fixas e configurações deste aparelho.</p><button class="btn danger" data-a="wipe">Apagar todos os dados</button></section>
-<div class="hint" style="text-align:center">Meu Bolso · versão 1.3${NATIVE?' (app Android)':''}</div>
+<div class="hint" style="text-align:center">Meu Bolso · versão 1.4${NATIVE?' (app Android)':''}</div>
 <div class="endpad"></div></div>`;
 }
 
@@ -1107,7 +1110,7 @@ async function makePDF(){
  I.tips.slice(0,3).forEach(t=>{rr(60,yy-30,W-120,150,16,THEME.ai1L);T(fit(t.name,700,26,800),84,yy+8,26,800,'#2A0F45');T('economizar até '+fmt(t.cut),W-84,yy+8,26,800,THEME.p,'right');
   const words=(t.why+' '+t.text).split(' ');let line='',ly=yy+48;for(const w of words){const tst=line?line+' '+w:w;x.font=`500 21px ${F0}`;if(x.measureText(tst).width>W-190){T(line,84,ly,21,500,'#4B3A5C');ly+=30;line=w}else line=tst}T(line,84,ly,21,500,'#4B3A5C');yy+=175});
  // ---- lançamentos
- const list=txMonth(ym).sort((a,b)=>a.date.localeCompare(b.date)),per=30;
+ const list=txMonth(ym).filter(t=>!t.card).sort((a,b)=>a.date.localeCompare(b.date)),per=30;
  for(let p=0;p<Math.max(1,Math.ceil(list.length/per));p++){
   newPage();head('Lançamentos do mês',`${ymLabel(ym)} · ${list.length} lançamento${list.length===1?'':'s'}`);
   rr(60,250,W-120,52,12,THEME.chipL);T('Data',80,284,22,800,THEME.p);T('Descrição',190,284,22,800,THEME.p);T('Categoria',650,284,22,800,THEME.p);T('Forma',930,284,22,800,THEME.p);T('Valor',W-80,284,22,800,THEME.p,'right');
@@ -1150,6 +1153,7 @@ const ACT={
  new(){openForm()},
  edit(el){openForm(el.dataset.id)},
  cardopen(){S.cm=todayStr().slice(0,7);ovOpen('card',cardHtml());const o=$('#ov-card');if(o)o.scrollTop=0},
+ cardnew(){openForm();F.card=true;F.kind='conta';F.sav=false;F.date=S.cm===todayStr().slice(0,7)?todayStr():S.cm+'-01';F.start=S.cm;F.startTouched=false;renderForm()},
  cym(el){S.cm=ymAdd(S.cm,+el.dataset.d);ovSet('card',cardHtml())},
  cymnow(){S.cm=todayStr().slice(0,7);ovSet('card',cardHtml())},
  theme(el){D.cfg.theme=el.dataset.k;applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',THEME.name)}catch(e){}persist();render();toast('Cor alterada')},

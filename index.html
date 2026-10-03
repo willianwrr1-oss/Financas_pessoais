@@ -190,6 +190,7 @@ table.tb{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%
 .catrow .s{font-size:12.5px;color:var(--mut)}
 .tb thead th{white-space:normal;line-height:1.2;vertical-align:bottom;min-width:96px}
 .tb thead th:first-child{min-width:0}
+.inp.vsize{font-size:19px;font-weight:800;letter-spacing:-.3px}
 
 </style>
 </head>
@@ -287,7 +288,7 @@ const DB={db:null,mem:{},
  set(k,v){if(!this.db){this.mem[k]=v;return Promise.resolve()}return new Promise(res=>{try{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();t.onabort=()=>res()}catch(e){res()}})}
 };
 const D={tx:[],fixed:[],cfg:{}};
-const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],theme:'roxo',interest:{}});
+const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],renames:{},theme:'roxo',interest:{}});
 const interestOf=y=>Math.max(0,Math.round(((D.cfg.interest||{})[String(y)])||0));
 const NATIVE=!!(window.Capacitor&&typeof Capacitor.isNativePlatform==='function'&&Capacitor.isNativePlatform());
 const _pl={};
@@ -298,7 +299,7 @@ const S={tab:'home',ym:ymOf(todayStr()),cm:ymOf(todayStr()),f:{sort:'date_desc',
 
 /* ================= categorias (padrão + personalizadas) ================= */
 function rebuildCats(){
- const rem=new Set(D.cfg.removed||[]),all=BASE_CATS.concat(D.cfg.cats||[]);
+ const rem=new Set(D.cfg.removed||[]),ren=D.cfg.renames||{},all=BASE_CATS.map(c=>ren[c.id]?{...c,name:ren[c.id]}:c).concat(D.cfg.cats||[]);
  CATBY=Object.fromEntries(all.map(c=>[c.id,c]));
  CATS=all.filter(c=>!rem.has(c.id)).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
 }
@@ -392,7 +393,26 @@ function lineSvg(series,labels){
  }
  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Evolução do saldo da poupança">${g}</svg></div>`;
 }
-/* barras horizontais por mês + linhas de renda e meta */
+/* colunas por mês (meses na horizontal) + linhas de renda e meta */
+const kfmt=c=>{const v=c/100;return v>=1000?new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(v/1000)+'k':NUM0.format(v)};
+function colSvg(rows){
+ const W=372,H=240,pl=34,pr=6,pt=20,pb=26,n=rows.length,cw=(W-pl-pr)/n,bw=Math.min(24,cw*.66);
+ const mx=Math.max(1,...rows.map(r=>Math.max(r.spend,r.inc||0,r.meta||0)));
+ const y=v=>pt+(1-v/mx)*(H-pt-pb),x=i=>pl+cw*i+cw/2;
+ let g='';
+ for(let k=0;k<=3;k++){const v=mx*k/3,yy=y(v);g+=`<line class="axis" x1="${pl}" x2="${W-pr}" y1="${yy.toFixed(1)}" y2="${yy.toFixed(1)}"/><text x="${pl-5}" y="${(yy+3).toFixed(1)}" text-anchor="end" class="svgt" style="font-size:9px">${kfmt(v)}</text>`}
+ rows.forEach((r,i)=>{
+  const over=r.meta&&r.spend>r.meta;
+  if(r.spend>0){const yy=y(r.spend);g+=`<rect x="${(x(i)-bw/2).toFixed(1)}" y="${yy.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(2,H-pb-yy).toFixed(1)}" rx="4" fill="${over?'#E5334B':THEME.p}" opacity="${r.cur?1:.82}"/><text x="${x(i).toFixed(1)}" y="${(yy-4).toFixed(1)}" text-anchor="middle" class="svgt" style="font-size:8.5px">${kfmt(r.spend)}</text>`}
+  g+=`<text x="${x(i).toFixed(1)}" y="${H-9}" text-anchor="middle" class="svgt${r.cur?' b':''}" style="font-size:9.5px">${esc(r.l)}</text>`;
+ });
+ const path=key=>{let d='',pen=false;rows.forEach((r,i)=>{const v=r[key];if(!v){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});return d};
+ const pts=(key,col)=>rows.map((r,i)=>r[key]?`<circle cx="${x(i).toFixed(1)}" cy="${y(r[key]).toFixed(1)}" r="3" fill="${col}"/>`:'').join('');
+ g+=`<path d="${path('inc')}" fill="none" stroke="#0FA36B" stroke-width="2.4" stroke-linejoin="round"/>${pts('inc','#0FA36B')}`;
+ g+=`<path d="${path('meta')}" fill="none" stroke="#F5A524" stroke-width="2.2" stroke-dasharray="5 4" stroke-linejoin="round"/>${pts('meta','#F5A524')}`;
+ return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:560px" role="img" aria-label="Gastos por mês, renda e meta">${g}</svg></div>`;
+}
+/* barras horizontais por mês + linhas de renda e meta (não usado) */
 function hbarSvg(rows,opts){
  // rows=[{l,spend,inc,meta}]
  const W=360,rh=30,pl=38,pr=64,pt=8,H=pt+rows.length*rh+8;
@@ -591,7 +611,7 @@ function vHome(){
 <button class="btn primary big" data-a="new">＋ Novo lançamento</button>
 <div class="sech"><h2>Lançamentos</h2><button class="fbtn" data-a="filter" aria-label="Filtrar lançamentos">⚲ Filtrar${nf?`<span class="badge">${nf}</span>`:''}</button></div>
 <div id="lst">${listHtml()}</div>
-<div class="endpad"></div></div><button class="fab" data-a="new" aria-label="Novo lançamento">＋</button>`;
+<div class="endpad"></div></div>`;
 }
 function filterHtml(){
  const f=S.f,ch=(k,v,l)=>`<button class="chp ${f[k]===v?'on':''}" data-a="fset" data-k="${k}" data-v="${v}">${l}</button>`;
@@ -717,7 +737,7 @@ function vSav(){
  return `<div class="scr-h" style="padding-bottom:62px"><div class="top" style="margin-bottom:12px"><h2 style="font-size:22px">Poupança</h2></div>${yearNav()}</div>
 <div class="body pull">
 <section class="card"><div class="grid2"><div><div class="k">Saldo acumulado em ${y}</div><div class="v sav">${fmt(sy.end)}</div></div><div><div class="k">Saldo inicial (anos anteriores)</div><div class="v">${fmt(sy.opening)}</div></div><div><div class="k">Depositado em ${y}</div><div class="v sm pos">${fmt(dep)}</div></div><div><div class="k">Resgatado em ${y}</div><div class="v sm neg">${fmt(res)}</div></div><div><div class="k">Juros em ${y}</div><div class="v sm pos">${fmt(sy.juros)}</div></div></div></section>
-<section class="card"><h2>Juros de ${y}</h2><div class="fld" style="margin:0"><label for="j_v">Juros recebidos no ano (R$)</label><input id="j_v" class="inp money" data-f="juros" data-mask="money" inputmode="numeric" placeholder="0,00" value="${sy.juros?fmtN(sy.juros):''}"></div><div class="hint">O valor fica salvo e é somado ao saldo acumulado. Quando os juros mudarem, digite o novo valor aqui.${sy.priorJ>0?` Os juros de anos anteriores (${fmt(sy.priorJ)}) já estão no saldo inicial.`:''}</div></section>
+<section class="card"><h2>Juros de ${y}</h2><div class="fld" style="margin:0"><label for="j_v">Juros recebidos no ano (R$)</label><input id="j_v" class="inp vsize" data-f="juros" data-mask="money" inputmode="numeric" placeholder="0,00" value="${sy.juros?fmtN(sy.juros):''}"></div><div class="hint">O valor fica salvo e é somado ao saldo acumulado. Quando os juros mudarem, digite o novo valor aqui.${sy.priorJ>0?` Os juros de anos anteriores (${fmt(sy.priorJ)}) já estão no saldo inicial.`:''}</div></section>
 <div class="sech"><h2>Depósitos por banco e mês</h2></div>${table}
 <div class="sech" style="margin-top:18px"><h2>Evolução (cascata)</h2></div>
 <section class="card">${steps.length?waterfallSvg(steps)+'<div class="legend"><span><i style="background:var(--p)"></i>Saldo</span><span><i style="background:#0FA36B"></i>Depósito líquido</span><span><i style="background:#E5334B"></i>Resgate líquido</span></div>':'<div class="empty">O gráfico aparece quando houver movimentação na poupança.</div>'}</section>
@@ -816,7 +836,7 @@ ${alertBox('m',I.pct,I.spend,I.pSpend,cl,pl,'nos gastos do mês em relação a '
 ${alertBox('d',I.dpct,I.cur,I.pcur,`${cl} (até dia ${I.day})`,`${pl} (até dia ${I.day})`,`nos gastos até o dia ${I.day} em relação a ${pl}`)}
 <section class="card"><h2>Gastos por mês em ${y}</h2>
  <div class="fld" style="margin:0 0 12px"><label for="g_m">Meta de impacto (% da renda do mês)</label><input id="g_m" class="inp" data-f="goal" inputmode="numeric" value="${I.goal}" style="max-width:140px"></div>
- ${hasRows?hbarSvg(rows)+`<div class="legend"><span><i style="background:var(--p)"></i>Gastos</span><span><i style="background:#E5334B"></i>Gasto acima da meta</span><span><i style="background:#0FA36B"></i>Renda</span><span><i style="background:#F5A524"></i>Meta (${I.goal}% da renda)</span></div>`:'<div class="empty">Sem lançamentos em '+y+'.</div>'}
+ ${hasRows?colSvg(rows)+`<div class="legend"><span><i style="background:var(--p)"></i>Gastos</span><span><i style="background:#E5334B"></i>Gasto acima da meta</span><span><i style="background:#0FA36B"></i>Renda</span><span><i style="background:#F5A524"></i>Meta (${I.goal}% da renda)</span></div>`:'<div class="empty">Sem lançamentos em '+y+'.</div>'}
  <div class="hint" style="margin-top:10px">${goalMsg}</div></section>
 <section class="card ai"><h2>✨ Onde economizar no próximo mês</h2>${tips}
  ${S.cap.sample?`<button class="btn sm" style="margin-top:12px" data-a="aitips">Gerar análise com Claude</button><div id="aitxt" class="aitxt"></div>`:''}</section>
@@ -847,7 +867,7 @@ function vOpt(){
 <section class="card opt"><h3>Notificações</h3><p>Estado: <b>${perm==='granted'?'permitidas':perm==='denied'?'bloqueadas':perm==='unsupported'?'indisponíveis neste navegador':'ainda não permitidas'}</b>. ${NATIVE?'Os alertas das contas fixas são agendados no próprio Android e chegam na hora marcada, mesmo com o app fechado.':'Os alertas das contas fixas disparam enquanto o app está aberto ou em segundo plano recente; para garantir aviso com o app fechado, exporte os lembretes para o calendário na aba Fixas.'}</p><div class="row">${perm==='default'?'<button class="btn sm primary" data-a="notif">Permitir notificações</button>':''}${perm==='granted'?'<button class="btn sm" data-a="notiftest">Enviar teste</button>':''}</div></section>
 <section class="card opt"><h3>Armazenamento</h3><div class="kv"><span>Dados protegidos contra limpeza automática</span><b>${S.persisted==null?'—':S.persisted?'Sim':'Não'}</b></div><div class="kv"><span>Lançamentos</span><b>${D.tx.length}</b></div><div class="kv"><span>Contas fixas</span><b>${D.fixed.length}</b></div><p style="margin-top:10px">Os dados ficam só neste aparelho e neste endereço do app. Limpar os dados do navegador ou desinstalar o app apaga tudo, por isso mantenha o backup em dia.</p></section>
 <section class="card opt"><h3>Zona de risco</h3><p>Apaga todos os lançamentos, contas fixas e configurações deste aparelho.</p><button class="btn danger" data-a="wipe">Apagar todos os dados</button></section>
-<div class="hint" style="text-align:center">Meu Bolso · versão 1.6${NATIVE?' (app Android)':''}</div>
+<div class="hint" style="text-align:center">Meu Bolso · versão 1.7${NATIVE?' (app Android)':''}</div>
 <div class="endpad"></div></div>`;
 }
 
@@ -855,7 +875,7 @@ function vOpt(){
 let CN={name:'',k:'d',ico:'',err:''};
 function catmgrHtml(){
  const mine=new Set((D.cfg.cats||[]).map(c=>c.id)),KL={r:'Receita',d:'Despesa',b:'Receita e despesa'};
- const rows=CATS.map(c=>{const u=catUsage(c.id),use=u.tx||u.fx;return `<div class="catrow"><span class="ico">${c.ico}</span><div class="m"><div class="t">${esc(c.name)}${mine.has(c.id)?'<span class="tag">Sua</span>':''}</div><div class="s">${KL[c.k]}${use?` · em uso (${u.tx} lançamento${u.tx===1?'':'s'}${u.fx?`, ${u.fx} conta${u.fx===1?'':'s'} fixa${u.fx===1?'':'s'}`:''})`:''}</div></div><button class="btn sm danger" data-a="catdel" data-id="${c.id}" aria-label="Excluir ${esc(c.name)}">Excluir</button></div>`}).join('');
+ const rows=CATS.map(c=>{const u=catUsage(c.id),use=u.tx||u.fx;return `<div class="catrow"><span class="ico">${c.ico}</span><div class="m"><div class="t">${esc(c.name)}${mine.has(c.id)?'<span class="tag">Sua</span>':''}</div><div class="s">${KL[c.k]}${use?` · em uso (${u.tx} lançamento${u.tx===1?'':'s'}${u.fx?`, ${u.fx} conta${u.fx===1?'':'s'} fixa${u.fx===1?'':'s'}`:''})`:''}</div></div><button class="btn sm" data-a="catedit" data-id="${c.id}" aria-label="Editar ${esc(c.name)}">Editar</button><button class="btn sm danger" data-a="catdel" data-id="${c.id}" aria-label="Excluir ${esc(c.name)}">Excluir</button></div>`}).join('');
  const k=(v,l)=>`<button class="${CN.k===v?'on':''}" data-a="cnk" data-v="${v}">${l}</button>`;
  return `<div class="scr-h" style="padding-bottom:26px"><div class="top" style="margin-bottom:0"><button class="xb" data-a="close" aria-label="Voltar">‹</button><h2>Categorias</h2></div></div>
  <div class="body" style="max-width:640px;margin:14px auto 0"><section class="card"><h2>Nova categoria</h2>
@@ -869,6 +889,8 @@ function catmgrHtml(){
   ${(D.cfg.removed||[]).length?`<button class="btn sm" style="margin-top:12px" data-a="catrestore">Restaurar categorias padrão excluídas (${D.cfg.removed.length})</button>`:''}
   <div class="endpad"></div></div>`;
 }
+let CE=null;
+const catEditHtml=()=>`<div class="sheet"><div class="sh-h"><h2>Editar categoria</h2><button class="xb" data-a="close" aria-label="Fechar">✕</button></div><div class="sh-b"><div class="fld"><label for="ce_n">Nome da categoria</label><input id="ce_n" class="inp" data-f="ce_name" maxlength="32" value="${esc(CE.name)}"></div>${CE.err?`<div class="err">${esc(CE.err)}</div>`:''}<div class="hint">Os lançamentos e contas fixas que usam essa categoria passam a mostrar o novo nome.</div></div><div class="sh-f"><button class="btn primary" data-a="cesave">Salvar</button></div></div>`;
 /* ================= render ================= */
 function render(){
  const y=window.scrollY,v=({home:vHome,sav:vSav,fix:vFix,ind:vInd,opt:vOpt})[S.tab];
@@ -891,7 +913,7 @@ async function saveFile(name,data,mime,opt={}){
  if(opt.share&&navigator.canShare){try{const file=new File([blob],name,{type:mime});if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return 'ok'}}catch(e){if(e&&e.name==='AbortError')return 'declined'}}
  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return 'ok'}catch(e){return 'error'}
 }
-const exportObj=()=>({app:'meubolso',version:1,exportedAt:new Date().toISOString(),tx:D.tx,fixed:D.fixed,cfg:{goal:D.cfg.goal,yield:D.cfg.yield,theme:D.cfg.theme,cats:D.cfg.cats||[],removed:D.cfg.removed||[],interest:D.cfg.interest||{}}});
+const exportObj=()=>({app:'meubolso',version:1,exportedAt:new Date().toISOString(),tx:D.tx,fixed:D.fixed,cfg:{goal:D.cfg.goal,yield:D.cfg.yield,theme:D.cfg.theme,cats:D.cfg.cats||[],removed:D.cfg.removed||[],renames:D.cfg.renames||{},interest:D.cfg.interest||{}}});
 const backupName=()=>{const d=new Date();return `meubolso-backup-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`};
 
 /* ================= backup ================= */
@@ -943,6 +965,7 @@ function importObject(o,label){
   {t:'Importar e substituir',cls:'primary',fn:()=>{saveSnap();D.tx=tx;D.fixed=fx;if(o.cfg){if(o.cfg.goal)D.cfg.goal=o.cfg.goal;if(o.cfg.yield!=null)D.cfg.yield=o.cfg.yield;
    if(Array.isArray(o.cfg.cats)){const have=new Set((D.cfg.cats||[]).map(c=>c.id));D.cfg.cats=(D.cfg.cats||[]).concat(o.cfg.cats.filter(c=>c&&typeof c.id==='string'&&c.name&&['r','d','b'].includes(c.k)&&!have.has(c.id)&&!BASE_CATS.some(b=>b.id===c.id)).map(c=>({id:c.id,name:String(c.name).slice(0,32),ico:String(c.ico||'🏷️').slice(0,8),k:c.k})))}
    if(o.cfg.interest&&typeof o.cfg.interest==='object'){const it={};for(const k of Object.keys(o.cfg.interest)){const v=Math.round(+o.cfg.interest[k]);if(/^\d{4}$/.test(k)&&Number.isFinite(v)&&v>0)it[k]=v}D.cfg.interest=it}
+   if(o.cfg.renames&&typeof o.cfg.renames==='object'){const rn={};for(const k of Object.keys(o.cfg.renames)){const v=o.cfg.renames[k];if(typeof v==='string'&&v.trim())rn[k]=v.trim().slice(0,32)}D.cfg.renames=rn}
    if(Array.isArray(o.cfg.removed))D.cfg.removed=o.cfg.removed.filter(x=>typeof x==='string');
    if(THEMES[o.cfg.theme]){D.cfg.theme=o.cfg.theme;applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',D.cfg.theme)}catch(e){}}
    rebuildCats()}persist();render();toast('Banco de dados importado')}},
@@ -1101,9 +1124,11 @@ async function makePDF(){
  cmp(60,'Gastos do mês vs mês anterior',I.pct,I.spend,I.pSpend,cl,pl);cmp(630,`Até o dia ${I.day} vs mesmo período`,I.dpct,I.cur,I.pcur,cl,pl);
  sec(`Gastos por mês em ${y} · meta ${I.goal}% da renda`,1290);
  const rows=[];for(let m=1;m<=12;m++){const k=`${y}-${pad(m)}`,inc=incomeOf(k);rows.push({l:MESC[m-1],s:spendOf(k),inc,meta:inc&&I.goal?Math.round(inc*I.goal/100):0})}
- const mx=Math.max(1,...rows.map(r=>Math.max(r.s,r.inc,r.meta))),X0=150,X1=1090,sx=v=>X0+v/mx*(X1-X0),ry=i=>1385+i*27+13;
- rows.forEach((r,i)=>{T(r.l,X0-14,ry(i)+7,20,600,'#6D6678','right');if(r.s){rr(X0,ry(i)-8,Math.max(3,sx(r.s)-X0),16,5,r.meta&&r.s>r.meta?'#E5334B':THEME.p);T(fmtI(r.s),sx(r.s)+8,ry(i)+7,17,500,'#6D6678')}});
- const ln=(key,col,dash)=>{x.beginPath();x.setLineDash(dash);x.lineWidth=4;x.strokeStyle=col;let pen=false;rows.forEach((r,i)=>{if(!r[key]){pen=false;return}pen?x.lineTo(sx(r[key]),ry(i)):x.moveTo(sx(r[key]),ry(i));pen=true});x.stroke();x.setLineDash([]);rows.forEach((r,i)=>{if(r[key]){x.beginPath();x.arc(sx(r[key]),ry(i),6,0,7);x.fillStyle=col;x.fill()}})};
+ const mx=Math.max(1,...rows.map(r=>Math.max(r.s,r.inc,r.meta))),gx0=120,gx1=W-60,gy1=1650,gy0=1395,cw=(gx1-gx0)/12,gv=v=>gy1-v/mx*(gy1-gy0),cx=i=>gx0+cw*i+cw/2;
+ x.strokeStyle='#E5E0EA';x.lineWidth=2;x.beginPath();x.moveTo(gx0,gy1);x.lineTo(gx1,gy1);x.stroke();
+ T(kfmt(mx),gx0-12,gy0+6,18,500,'#6D6678','right');T('0',gx0-12,gy1+6,18,500,'#6D6678','right');
+ rows.forEach((r,i)=>{if(r.s){rr(cx(i)-24,gv(r.s),48,Math.max(3,gy1-gv(r.s)),6,r.meta&&r.s>r.meta?'#E5334B':THEME.p);T(kfmt(r.s),cx(i),gv(r.s)-8,17,600,'#6D6678','center')}T(r.l,cx(i),gy1+30,20,600,'#6D6678','center')});
+ const ln=(key,col,dash)=>{x.beginPath();x.setLineDash(dash);x.lineWidth=4;x.strokeStyle=col;let pen=false;rows.forEach((r,i)=>{if(!r[key]){pen=false;return}pen?x.lineTo(cx(i),gv(r[key])):x.moveTo(cx(i),gv(r[key]));pen=true});x.stroke();x.setLineDash([]);rows.forEach((r,i)=>{if(r[key]){x.beginPath();x.arc(cx(i),gv(r[key]),6,0,7);x.fillStyle=col;x.fill()}})};
  ln('inc','#0FA36B',[]);ln('meta','#F5A524',[10,8]);
  [['Gastos',THEME.p,60],['Acima da meta','#E5334B',210],['Renda','#0FA36B',440],['Meta','#F5A524',570]].forEach(([l,c,X])=>{rr(X,1332,20,20,5,c);T(l,X+30,1350,22,600,'#1B1720')});
  // ---- página 2
@@ -1186,6 +1211,17 @@ const ACT={
    if((D.cfg.cats||[]).some(x=>x.id===id))D.cfg.cats=D.cfg.cats.filter(x=>x.id!==id);else D.cfg.removed=(D.cfg.removed||[]).concat([id]);
    rebuildCats();persist();ovSet('catmgr',catmgrHtml());toast('Categoria excluída')}},{t:'Cancelar',cls:'ghost'}]);
  },
+ catedit(el){const c=CATBY[el.dataset.id];if(!c)return;CE={id:c.id,name:c.name,err:''};ovOpen('catedit',catEditHtml(),'sheetbg')},
+ cesave(){
+  const name=CE.name.trim();CE.err='';
+  if(!name)CE.err='Informe o nome da categoria.';
+  else if(CATS.some(c=>c.id!==CE.id&&c.name.toLowerCase()===name.toLowerCase()))CE.err='Já existe uma categoria com esse nome.';
+  if(CE.err){ovSet('catedit',catEditHtml());return}
+  const mine=(D.cfg.cats||[]).find(c=>c.id===CE.id);
+  if(mine)mine.name=name;
+  else{D.cfg.renames=D.cfg.renames||{};const base=BASE_CATS.find(c=>c.id===CE.id);if(base&&base.name===name)delete D.cfg.renames[CE.id];else D.cfg.renames[CE.id]=name}
+  rebuildCats();persist();closeTop();ovSet('catmgr',catmgrHtml());toast('Categoria renomeada');
+ },
  catrestore(){D.cfg.removed=[];rebuildCats();persist();ovSet('catmgr',catmgrHtml());toast('Categorias restauradas')},
  close(){closeTop()},
  filter(){ovOpen('filter',filterHtml(),'sheetbg')},
@@ -1239,6 +1275,7 @@ document.addEventListener('input',e=>{
  const el=e.target,f=el.dataset&&el.dataset.f;if(!f)return;
  if(el.dataset.mask==='money'){const c=maskMoney(el);if(f==='v'){F.v=c;const p=$('#f_prev');if(p)p.textContent=cardPreview(F)}else if(f==='x_v')FX.v=c;return}
  if(f==='x_n'){FX.n=parseInt(el.value,10)||0;const p=$('#x_prev');if(p)p.textContent=fxPreview(FX);return}
+ if(f==='ce_name'){CE.name=el.value;return}
  if(f==='cn_name'){CN.name=el.value;return}if(f==='cn_ico'){CN.ico=el.value;return}
  if(f==='desc')F.desc=el.value;else if(f==='x_desc')FX.desc=el.value;else if(f==='q'){S.f.q=el.value;render()}
 });
@@ -1281,7 +1318,7 @@ async function boot(){
  const ok=await DB.open();
  const [tx,fixed,cfg,snaps]=await Promise.all([DB.get('tx'),DB.get('fixed'),DB.get('cfg'),DB.get('snaps')]);
  D.tx=Array.isArray(tx)?tx:[];D.fixed=Array.isArray(fixed)?fixed:[];
- D.cfg={...CFG0(),...(cfg||{})};D.cfg.backup={...CFG0().backup,...((cfg&&cfg.backup)||{})};if(!Array.isArray(D.cfg.notified))D.cfg.notified=[];if(!Array.isArray(D.cfg.cats))D.cfg.cats=[];if(!Array.isArray(D.cfg.removed))D.cfg.removed=[];if(!D.cfg.interest||typeof D.cfg.interest!=='object')D.cfg.interest={};
+ D.cfg={...CFG0(),...(cfg||{})};D.cfg.backup={...CFG0().backup,...((cfg&&cfg.backup)||{})};if(!Array.isArray(D.cfg.notified))D.cfg.notified=[];if(!Array.isArray(D.cfg.cats))D.cfg.cats=[];if(!Array.isArray(D.cfg.removed))D.cfg.removed=[];if(!D.cfg.interest||typeof D.cfg.interest!=='object')D.cfg.interest={};if(!D.cfg.renames||typeof D.cfg.renames!=='object')D.cfg.renames={};
  rebuildCats();applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',THEME.name)}catch(e){}
  S.snaps=Array.isArray(snaps)?snaps:[];
  S.dirOK=NATIVE?true:(typeof window.showDirectoryPicker==='function'&&window.top===window.self);

@@ -196,6 +196,12 @@ table.tb{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%
 .emo.on{border-color:var(--p);background:var(--chip)}
 .emorow{display:flex;align-items:center;gap:12px}
 .emoprev{font-size:32px;width:52px;height:52px;border-radius:16px;background:var(--chip);display:grid;place-items:center}
+.gnav{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+.gnav button{width:40px;height:38px;border-radius:12px;background:var(--chip);color:var(--p);font-size:22px;line-height:1}
+@media (prefers-color-scheme:dark){.gnav button{color:var(--plight)}}
+.gnav b{flex:1;text-align:center;font-size:15px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--bg);border-radius:14px;padding:12px 6px;text-align:center;margin-top:4px}
+.grid3 .v{font-size:14.5px;font-weight:800}
 
 </style>
 </head>
@@ -2521,6 +2527,56 @@ const I18N_ROWS=[
 "Preencha o nome em cada idioma. Campos em branco usam o nome do idioma atual.",
 "Fill in the name in each language. Blank fields use the name from the current language.",
 "Rellene el nombre en cada idioma. Los campos vacíos usan el nombre del idioma actual."
+],
+[
+"Atendimento à meta de depósito mensal",
+"Monthly deposit goal progress",
+"Cumplimiento de la meta de depósito mensual"
+],
+[
+"Meta de depósito mensal (R$)",
+"Monthly deposit goal (R$)",
+"Meta de depósito mensual (R$)"
+],
+[
+"A meta vale para todos os meses do ano. Se você alterar em um mês, só esse mês e os seguintes mudam; os anteriores continuam como estavam.",
+"The goal applies to every month of the year. If you change it in a given month, only that month and the following ones change; earlier months stay as they were.",
+"La meta vale para todos los meses del año. Si la cambia en un mes concreto, solo cambian ese mes y los siguientes; los anteriores quedan como estaban."
+],
+[
+"Depositado",
+"Deposited",
+"Depositado"
+],
+[
+"Faltam",
+"Remaining",
+"Faltan"
+],
+[
+"Excedente",
+"Above goal",
+"Excedente"
+],
+[
+"Defina a meta para ver o velocímetro.",
+"Set a goal to see the gauge.",
+"Defina la meta para ver el velocímetro."
+],
+[
+"Meta salva",
+"Goal saved",
+"Meta guardada"
+],
+[
+"Meta removida",
+"Goal removed",
+"Meta eliminada"
+],
+[
+"Velocímetro da meta de depósito",
+"Deposit goal gauge",
+"Velocímetro de la meta de depósito"
 ]
 ];
 
@@ -2619,7 +2675,7 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 let BRL,NUM2,NUM0,PCT1;
 function buildFmt(){const g={useGrouping:'always'};BRL=new Intl.NumberFormat(LOC,{style:'currency',currency:'BRL',currencyDisplay:'narrowSymbol',...g});NUM2=new Intl.NumberFormat(LOC,{minimumFractionDigits:2,maximumFractionDigits:2,...g});NUM0=new Intl.NumberFormat(LOC,{maximumFractionDigits:0,...g});PCT1=new Intl.NumberFormat(LOC,{maximumFractionDigits:1,...g})}
 buildFmt();
-const BUILD_DATE='2026-10-03';
+const BUILD_DATE='2026-10-04';
 const fmt=c=>BRL.format(c/100);
 const fmtN=c=>NUM2.format(c/100);
 const fmtI=c=>NUM0.format(c/100);
@@ -2645,7 +2701,15 @@ const DB={db:null,mem:{},
  set(k,v){if(!this.db){this.mem[k]=v;return Promise.resolve()}return new Promise(res=>{try{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();t.onabort=()=>res()}catch(e){res()}})}
 };
 const D={tx:[],fixed:[],cfg:{}};
-const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],names:{},emojis:{},theme:'roxo',interest:{}});
+const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],names:{},emojis:{},theme:'roxo',interest:{},goals:{}});
+const monthDeposits=ym=>D.tx.reduce((s,t)=>s+(t.sav&&t.mov==='credito'&&t.date.startsWith(ym)?t.v:0),0);
+/* meta mensal de depósito: vale do mês em que foi definida até a próxima alteração */
+function goalFor(ym){const g=D.cfg.goals||{};let best=0;for(const k of Object.keys(g).sort()){if(k<=ym)best=g[k];else break}return Math.max(0,Math.round(best||0))}
+function setGoal(ym,v){
+ const g=D.cfg.goals=D.cfg.goals||{};
+ if(!Object.keys(g).some(k=>k<=ym)){if(v<=0)return false;g[ym.slice(0,4)+'-01']=v;return true}
+ g[ym]=Math.max(0,v);for(const k of Object.keys(g))if(k>ym)delete g[k];return true;
+}
 const interestOf=y=>Math.max(0,Math.round(((D.cfg.interest||{})[String(y)])||0));
 const NATIVE=!!(window.Capacitor&&typeof Capacitor.isNativePlatform==='function'&&Capacitor.isNativePlatform());
 const _pl={};
@@ -2713,6 +2777,23 @@ function donutSvg(items,total,label){
   a=b;
  }
  return `<svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="${tr('Gráfico de pizza dos maiores gastos')}">${out}<text x="100" y="94" text-anchor="middle" class="svgt">${esc(label||'Total')}</text><text x="100" y="116" text-anchor="middle" class="svgt b" style="font-size:15px">${esc(fmt(total))}</text></svg>`;
+}
+/* velocímetro da meta: o ponteiro trava em 100%, o texto mostra o valor real */
+function gaugeSvg(pct,has){
+ const cx=190,cy=140,R=88,W=380,P=Math.max(0,Math.min(100,pct))/100,a=180-180*P;
+ const pt=(r,ang)=>[cx+r*Math.cos(ang*Math.PI/180),cy-r*Math.sin(ang*Math.PI/180)];
+ const arc=(a0,a1,w,st)=>{const [x0,y0]=pt(R,a0),[x1,y1]=pt(R,a1);return `<path d="M${x0.toFixed(1)} ${y0.toFixed(1)}A${R} ${R} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}" fill="none" ${st} stroke-width="${w}" stroke-linecap="round"/>`};
+ let g=arc(180,0,12,'style="stroke:var(--line)"');
+ if(P>0)g+=arc(180,a,12,`stroke="${THEME.p}"`);
+ for(let i=0;i<=10;i++){
+  const ang=180-18*i,major=i%2===0,[x1,y1]=pt(R+15,ang),[x2,y2]=pt(R+(major?22:19),ang);
+  g+=`<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" style="stroke:var(--mut)" stroke-width="${major?1.5:1}"/>`;
+  if(major){const [lx,ly]=pt(R+38,ang);g+=`<text x="${lx.toFixed(1)}" y="${(ly+4).toFixed(1)}" text-anchor="middle" class="svgt" style="font-size:13px">${i*10}</text>`}
+ }
+ const [tx,ty]=pt(R+11,a);
+ g+=`<line x1="${cx}" y1="${cy}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" style="stroke:var(--card)" stroke-width="7" stroke-linecap="round"/><line x1="${cx}" y1="${cy}" x2="${tx.toFixed(1)}" y2="${ty.toFixed(1)}" stroke="${THEME.p}" stroke-width="3" stroke-linecap="round"/><circle cx="${cx}" cy="${cy}" r="9" fill="${THEME.p}"/><circle cx="${cx}" cy="${cy}" r="3.5" style="fill:var(--card)"/>`;
+ g+=`<text x="${cx}" y="${cy+42}" text-anchor="middle" class="svgt b" style="font-size:32px;font-weight:800">${has?NUM0.format(Math.round(pct))+'%':'—'}</text>`;
+ return `<div class="chart"><svg viewBox="0 0 ${W} ${cy+58}" width="100%" style="max-width:420px;display:block;margin:0 auto" role="img" aria-label="${tr('Velocímetro da meta de depósito')}">${g}</svg></div>`;
 }
 /* cascata (waterfall): steps=[{l,v,t:'total'|'delta'}] */
 function waterfallSvg(steps){
@@ -3095,6 +3176,8 @@ function vSav(){
  sy.months.forEach(m=>steps.push({l:MESC[+m.slice(5,7)-1],v:sy.mtot[m],t:'delta'}));
  if(sy.juros>0)steps.push({l:tr('Juros'),v:sy.juros,t:'delta'});
  if(steps.length)steps.push({l:tr('Saldo'),l2:tr('final'),v:sy.end,t:'total'});
+ const gm=S.ym,gGoal=goalFor(gm),gDep=monthDeposits(gm),gPct=gGoal>0?gDep/gGoal*100:0;
+ const gaugeCard=`<section class="card"><h2>${tr('Atendimento à meta de depósito mensal')}</h2><div class="gnav"><button data-a="ym" data-d="-1" aria-label="${tr('Mês anterior')}">‹</button><b>${ymLabel(gm)}</b><button data-a="ym" data-d="1" aria-label="${tr('Próximo mês')}">›</button></div><div class="fld" style="margin:0 0 6px"><label for="g_dep">${tr('Meta de depósito mensal (R$)')}</label><input id="g_dep" class="inp vsize" data-f="goal_dep" data-mask="money" inputmode="numeric" placeholder="0,00" value="${gGoal?fmtN(gGoal):''}"></div><div class="hint">${tr('A meta vale para todos os meses do ano. Se você alterar em um mês, só esse mês e os seguintes mudam; os anteriores continuam como estavam.')}</div>${gaugeSvg(gPct,gGoal>0)}${gGoal>0?`<div class="grid3"><div><div class="k">${tr('Depositado')}</div><div class="v">${fmt(gDep)}</div></div><div><div class="k">${tr('Meta')}</div><div class="v">${fmt(gGoal)}</div></div><div><div class="k">${gDep>gGoal?tr('Excedente'):tr('Faltam')}</div><div class="v ${gDep>=gGoal?'pos':''}">${fmt(Math.abs(gGoal-gDep))}</div></div></div>`:`<div class="hint" style="text-align:center">${tr('Defina a meta para ver o velocímetro.')}</div>`}</section>`;
  const sim=simulate(y,rate,S.simDep||0),hasFuture=y>+curYM.slice(0,4)||(y===+curYM.slice(0,4)&&+curYM.slice(5,7)<12);
  const labels=sim.series.map(s=>MESC[+s.ym.slice(5,7)-1]);
  const lastAct=sim.series.reduce((a,s,i)=>s.actual?i:a,-1);
@@ -3105,6 +3188,7 @@ function vSav(){
 <section class="card"><div class="grid2"><div><div class="k">${tr('Saldo acumulado em {0}',y)}</div><div class="v sav">${fmt(sy.end)}</div></div><div><div class="k">${tr('Saldo inicial (anos anteriores)')}</div><div class="v">${fmt(sy.opening)}</div></div><div><div class="k">${tr('Depositado em {0}',y)}</div><div class="v sm pos">${fmt(dep)}</div></div><div><div class="k">${tr('Resgatado em {0}',y)}</div><div class="v sm neg">${fmt(res)}</div></div><div><div class="k">${tr('Juros em {0}',y)}</div><div class="v sm pos">${fmt(sy.juros)}</div></div></div></section>
 <section class="card"><h2>${tr('Juros de {0}',y)}</h2><div class="fld" style="margin:0"><label for="j_v">${tr('Juros recebidos no ano (R$)')}</label><input id="j_v" class="inp vsize" data-f="juros" data-mask="money" inputmode="numeric" placeholder="0,00" value="${sy.juros?fmtN(sy.juros):''}"></div><div class="hint">${tr('O valor fica salvo e é somado ao saldo acumulado. Quando os juros mudarem, digite o novo valor aqui.')}${sy.priorJ>0?' '+tr('Os juros de anos anteriores ({0}) já estão no saldo inicial.',fmt(sy.priorJ)):''}</div></section>
 <div class="sech"><h2>${tr('Depósitos por banco e mês')}</h2></div>${table}
+${gaugeCard}
 <div class="sech" style="margin-top:18px"><h2>${tr('Evolução (cascata)')}</h2></div>
 <section class="card">${steps.length?waterfallSvg(steps)+'<div class="legend"><span><i style="background:var(--p)"></i>'+tr('Saldo')+'</span><span><i style="background:#0FA36B"></i>'+tr('Depósito líquido')+'</span><span><i style="background:#E5334B"></i>'+tr('Resgate líquido')+'</span></div>':'<div class="empty">'+tr('O gráfico aparece quando houver movimentação na poupança.')+'</div>'}</section>
 <section class="card ai"><h2>${tr('✨ Simulador de crescimento')}</h2>
@@ -3234,7 +3318,7 @@ function vOpt(){
 <section class="card opt"><h3>${tr('Notificações')}</h3><p>${tr('Estado:')} <b>${perm==='granted'?tr('permitidas'):perm==='denied'?tr('bloqueadas'):perm==='unsupported'?tr('indisponíveis neste navegador'):tr('ainda não permitidas')}</b>. ${NATIVE?tr('Os alertas das contas fixas são agendados no próprio Android e chegam na hora marcada, mesmo com o app fechado.'):tr('Os alertas das contas fixas disparam enquanto o app está aberto ou em segundo plano recente; para garantir aviso com o app fechado, exporte os lembretes para o calendário na aba Fixas.')}</p><div class="row">${perm==='default'?'<button class="btn sm primary" data-a="notif">'+tr('Permitir notificações')+'</button>':''}${perm==='granted'?'<button class="btn sm" data-a="notiftest">'+tr('Enviar teste')+'</button>':''}</div></section>
 <section class="card opt"><h3>${tr('Armazenamento')}</h3><div class="kv"><span>${tr('Dados protegidos contra limpeza automática')}</span><b>${S.persisted==null?'—':S.persisted?tr('Sim'):tr('Não')}</b></div><div class="kv"><span>${tr('Lançamentos')}</span><b>${D.tx.length}</b></div><div class="kv"><span>${tr('Contas fixas')}</span><b>${D.fixed.length}</b></div><p style="margin-top:10px">${tr('Os dados ficam só neste aparelho e neste endereço do app. Limpar os dados do navegador ou desinstalar o app apaga tudo, por isso mantenha o backup em dia.')}</p></section>
 <section class="card opt"><h3>${tr('Zona de risco')}</h3><p>${tr('Apaga todos os lançamentos, contas fixas e configurações deste aparelho.')}</p><button class="btn danger" data-a="wipe">${tr('Apagar todos os dados')}</button></section>
-<div class="hint" style="text-align:center;margin-top:18px">Meu Bolso · ${tr('versão')} 1.8${NATIVE?' ('+tr('app Android')+')':''}</div>
+<div class="hint" style="text-align:center;margin-top:18px">Meu Bolso · ${tr('versão')} 1.9${NATIVE?' ('+tr('app Android')+')':''}</div>
 <div class="hint" style="text-align:center">${tr('Desenvolvido por:')} <b>Willian R Rocha</b></div>
 <div class="hint" style="text-align:center">${tr('Data da última versão atualizada:')} <b>${fmtDateFull(BUILD_DATE)}</b></div>
 <div class="endpad"></div></div>`;
@@ -3286,7 +3370,7 @@ async function saveFile(name,data,mime,opt={}){
  if(opt.share&&navigator.canShare){try{const file=new File([blob],name,{type:mime});if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return 'ok'}}catch(e){if(e&&e.name==='AbortError')return 'declined'}}
  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return 'ok'}catch(e){return 'error'}
 }
-const exportObj=()=>({app:'meubolso',version:1,exportedAt:new Date().toISOString(),tx:D.tx,fixed:D.fixed,cfg:{goal:D.cfg.goal,yield:D.cfg.yield,theme:D.cfg.theme,cats:D.cfg.cats||[],removed:D.cfg.removed||[],names:D.cfg.names||{},emojis:D.cfg.emojis||{},lang:D.cfg.lang,interest:D.cfg.interest||{}}});
+const exportObj=()=>({app:'meubolso',version:1,exportedAt:new Date().toISOString(),tx:D.tx,fixed:D.fixed,cfg:{goal:D.cfg.goal,yield:D.cfg.yield,theme:D.cfg.theme,cats:D.cfg.cats||[],removed:D.cfg.removed||[],names:D.cfg.names||{},emojis:D.cfg.emojis||{},lang:D.cfg.lang,interest:D.cfg.interest||{},goals:D.cfg.goals||{}}});
 const backupName=()=>{const d=new Date();return `meubolso-backup-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`};
 
 /* ================= backup ================= */
@@ -3337,6 +3421,7 @@ function importObject(o,label){
  dlg('Substituir dados atuais?',`${label}\n${tr('Contém {0} lançamentos e {1} contas fixas. Uma cópia interna dos dados atuais será guardada antes.',tx.length,fx.length)}`,[
   {t:'Importar e substituir',cls:'primary',fn:()=>{saveSnap();D.tx=tx;D.fixed=fx;if(o.cfg){if(o.cfg.goal)D.cfg.goal=o.cfg.goal;if(o.cfg.yield!=null)D.cfg.yield=o.cfg.yield;
    if(Array.isArray(o.cfg.cats)){const have=new Set((D.cfg.cats||[]).map(c=>c.id));D.cfg.cats=(D.cfg.cats||[]).concat(o.cfg.cats.filter(c=>c&&typeof c.id==='string'&&c.name&&['r','d','b'].includes(c.k)&&!have.has(c.id)&&!BASE_CATS.some(b=>b.id===c.id)).map(c=>({id:c.id,name:String(c.name).slice(0,32),ico:String(c.ico||'🏷️').slice(0,8),k:c.k})))}
+   if(o.cfg.goals&&typeof o.cfg.goals==='object'){const gl={};for(const k of Object.keys(o.cfg.goals)){const v=Math.round(+o.cfg.goals[k]);if(/^\d{4}-\d{2}$/.test(k)&&Number.isFinite(v)&&v>=0)gl[k]=v}D.cfg.goals=gl}
    if(o.cfg.interest&&typeof o.cfg.interest==='object'){const it={};for(const k of Object.keys(o.cfg.interest)){const v=Math.round(+o.cfg.interest[k]);if(/^\d{4}$/.test(k)&&Number.isFinite(v)&&v>0)it[k]=v}D.cfg.interest=it}
    {const nm={};const put=(id,l,v)=>{if(typeof id==='string'&&LANGS[l]&&typeof v==='string'&&v.trim()){nm[id]=nm[id]||{};nm[id][l]=v.trim().slice(0,32)}};
     if(o.cfg.renames&&typeof o.cfg.renames==='object')for(const k of Object.keys(o.cfg.renames))put(k,'pt',o.cfg.renames[k]);
@@ -3692,6 +3777,7 @@ document.addEventListener('change',e=>{
   case 'x_time':FX.time=el.value;break;
   case 'yield':{const v=parseFloat(String(el.value).replace(',','.'));D.cfg.yield=Number.isFinite(v)?Math.min(20,Math.max(0,v)):0.5;persist();render();break}
   case 'simdep':S.simDep=+el.dataset.c||0;render();break;
+  case 'goal_dep':{const v=+el.dataset.c||0;setGoal(S.ym,v);persist();render();toast(v>0?'Meta salva':'Meta removida');break}
   case 'juros':{D.cfg.interest=D.cfg.interest||{};const y=S.ym.slice(0,4),v=+el.dataset.c||0;if(v>0)D.cfg.interest[y]=v;else delete D.cfg.interest[y];persist();render();toast(v>0?'Juros salvos':'Juros removidos');break}
   case 'goal':{const v=parseInt(el.value,10);D.cfg.goal=Number.isFinite(v)?Math.min(200,Math.max(1,v)):80;persist();render();break}
   case 'bkEvery':D.cfg.backup.every=+el.value;persist();render();autoBackupTick();break;
@@ -3714,7 +3800,7 @@ async function boot(){
  const ok=await DB.open();
  const [tx,fixed,cfg,snaps]=await Promise.all([DB.get('tx'),DB.get('fixed'),DB.get('cfg'),DB.get('snaps')]);
  D.tx=Array.isArray(tx)?tx:[];D.fixed=Array.isArray(fixed)?fixed:[];
- D.cfg={...CFG0(),...(cfg||{})};D.cfg.backup={...CFG0().backup,...((cfg&&cfg.backup)||{})};if(!Array.isArray(D.cfg.notified))D.cfg.notified=[];if(!Array.isArray(D.cfg.cats))D.cfg.cats=[];if(!Array.isArray(D.cfg.removed))D.cfg.removed=[];if(!D.cfg.interest||typeof D.cfg.interest!=='object')D.cfg.interest={};if(!D.cfg.names||typeof D.cfg.names!=='object')D.cfg.names={};if(D.cfg.renames&&typeof D.cfg.renames==='object'){for(const k of Object.keys(D.cfg.renames)){const v=D.cfg.renames[k];if(typeof v==='string'&&v.trim()){D.cfg.names[k]=D.cfg.names[k]||{};if(!D.cfg.names[k].pt)D.cfg.names[k].pt=v.trim()}}delete D.cfg.renames;persist()}if(!D.cfg.emojis||typeof D.cfg.emojis!=='object')D.cfg.emojis={};
+ D.cfg={...CFG0(),...(cfg||{})};D.cfg.backup={...CFG0().backup,...((cfg&&cfg.backup)||{})};if(!Array.isArray(D.cfg.notified))D.cfg.notified=[];if(!Array.isArray(D.cfg.cats))D.cfg.cats=[];if(!Array.isArray(D.cfg.removed))D.cfg.removed=[];if(!D.cfg.interest||typeof D.cfg.interest!=='object')D.cfg.interest={};if(!D.cfg.goals||typeof D.cfg.goals!=='object')D.cfg.goals={};if(!D.cfg.names||typeof D.cfg.names!=='object')D.cfg.names={};if(D.cfg.renames&&typeof D.cfg.renames==='object'){for(const k of Object.keys(D.cfg.renames)){const v=D.cfg.renames[k];if(typeof v==='string'&&v.trim()){D.cfg.names[k]=D.cfg.names[k]||{};if(!D.cfg.names[k].pt)D.cfg.names[k].pt=v.trim()}}delete D.cfg.renames;persist()}if(!D.cfg.emojis||typeof D.cfg.emojis!=='object')D.cfg.emojis={};
  setLang(D.cfg.lang||LANG);rebuildCats();applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',THEME.name)}catch(e){}
  S.snaps=Array.isArray(snaps)?snaps:[];
  S.dirOK=NATIVE?true:(typeof window.showDirectoryPicker==='function'&&window.top===window.self);

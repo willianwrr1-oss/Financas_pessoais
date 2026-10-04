@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#820AD1">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Meu Bolso</title>
+<title>Finanças Pessoais</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -374,9 +374,9 @@ const I18N_ROWS=[
 "Las copias se hacen mientras la app está abierta (el navegador no permite que las apps web funcionen en segundo plano)."
 ],
 [
-"As notificações estão bloqueadas para este app. Libere em Configurações do Android > Apps > Meu Bolso > Notificações.",
-"Notifications are blocked for this app. Enable them in Android Settings > Apps > Meu Bolso > Notifications.",
-"Las notificaciones están bloqueadas para esta app. Actívelas en Ajustes de Android > Aplicaciones > Meu Bolso > Notificaciones."
+"As notificações estão bloqueadas para este app. Libere em Configurações do Android > Apps > Finanças Pessoais > Notificações.",
+"Notifications are blocked for this app. Enable them in Android Settings > Apps > Finanças Pessoais > Notifications.",
+"Las notificaciones están bloqueadas para esta app. Actívelas en Ajustes de Android > Aplicaciones > Finanças Pessoais > Notificaciones."
 ],
 [
 "Até o dia {0} vs mesmo período",
@@ -934,14 +934,14 @@ const I18N_ROWS=[
 "Meta de gasto (% de los ingresos del mes)"
 ],
 [
-"Meu Bolso",
-"Meu Bolso",
-"Meu Bolso"
+"Finanças Pessoais",
+"Finanças Pessoais",
+"Finanças Pessoais"
 ],
 [
-"Meu Bolso · página {0} de {1}",
-"Meu Bolso · page {0} of {1}",
-"Meu Bolso · página {0} de {1}"
+"Finanças Pessoais · página {0} de {1}",
+"Finanças Pessoais · page {0} of {1}",
+"Finanças Pessoais · página {0} de {1}"
 ],
 [
 "Movimentação",
@@ -2044,9 +2044,9 @@ const I18N_ROWS=[
 "Copia interna guardada; el envío externo no se completó"
 ],
 [
-"Este arquivo não é um backup do Meu Bolso",
-"This file is not a Meu Bolso backup",
-"Este archivo no es una copia de Meu Bolso"
+"Este arquivo não é um backup do Finanças Pessoais",
+"This file is not a Finanças Pessoais backup",
+"Este archivo no es una copia de Finanças Pessoais"
 ],
 [
 "Substituir dados atuais?",
@@ -2084,9 +2084,9 @@ const I18N_ROWS=[
 "Permitir alarmas exactas"
 ],
 [
-"Para os avisos chegarem na hora marcada, libere \"Alarmes e lembretes\" para o Meu Bolso na próxima tela.",
-"For alerts to arrive on time, allow \"Alarms & reminders\" for Meu Bolso on the next screen.",
-"Para que los avisos lleguen a la hora marcada, permita \"Alarmas y recordatorios\" para Meu Bolso en la siguiente pantalla."
+"Para os avisos chegarem na hora marcada, libere \"Alarmes e lembretes\" para o Finanças Pessoais na próxima tela.",
+"For alerts to arrive on time, allow \"Alarms & reminders\" for Finanças Pessoais on the next screen.",
+"Para que los avisos lleguen a la hora marcada, permita \"Alarmas y recordatorios\" para Finanças Pessoais en la siguiente pantalla."
 ],
 [
 "Abrir configuração",
@@ -2577,6 +2577,11 @@ const I18N_ROWS=[
 "Velocímetro da meta de depósito",
 "Deposit goal gauge",
 "Velocímetro de la meta de depósito"
+],
+[
+"{0} de {1} de {2}",
+"{0} {1} {2}",
+"{0} de {1} de {2}"
 ]
 ];
 
@@ -3030,6 +3035,9 @@ function listHtml(){
 }
 
 /* ================= avisos de contas fixas ================= */
+/* data de hoje por extenso: 04 de Outubro de 2026 */
+function todayLong(){const s=todayStr(),m=+s.slice(5,7);return tr('{0} de {1} de {2}',s.slice(8,10),MES[m-1],s.slice(0,4))}
+function refreshToday(){const e=document.getElementById('today');if(e){const t=todayLong();if(e.textContent!==t)e.textContent=t}}
 function dueSoon(){
  const today=todayStr(),cur=today.slice(0,7),out={late:0,soon:0};
  for(const b of billsFor(cur)){if(isPaid(b,cur))continue;const d=dateInYM(cur,b.day);if(d<today)out.late++;else if(d<=addDays(today,3))out.soon++}
@@ -3045,7 +3053,7 @@ function dueBanner(){
 /* ================= início ================= */
 function vHome(){
  const ym=S.ym,st=stats(txMonth(ym)),cr=carry(ym),saldo=cr+st.net,fut=cardAfter(ym),nf=nFilters(),shown=0;
- return `<div class="hd"><div class="hrow"><div class="brand">${tr('Meu Bolso')}</div><div class="hsub">${ymLabel(ym)}</div></div>${monthNav()}${dueBanner()}</div>
+ return `<div class="hd"><div class="hrow"><div class="brand">${tr('Finanças Pessoais')}</div><div class="hsub" id="today">${todayLong()}</div></div>${monthNav()}${dueBanner()}</div>
 <div class="body pull">
 <section class="card"><h2>${tr('Resumo das finanças')}</h2><div class="grid2">
  <div><div class="k">${tr('Receita do mês')}</div><div class="v pos">${fmt(st.rec)}</div></div>
@@ -3217,7 +3225,7 @@ function vFix(){
 <section class="card"><div class="grid2"><div><div class="k">${tr('Total das contas fixas')}</div><div class="v">${fmt(total)}</div></div><div><div class="k">${tr('Já pago')}</div><div class="v pos">${fmt(paid)}</div></div></div>
 <div class="k" style="margin-top:12px">${tr('Resta pagar')}</div><div class="v neg">${fmt(rest)}</div><div class="prog"><i style="width:${total?Math.round(paid/total*100):0}%"></i></div></section>
 <button class="btn primary big" data-a="fxnew">${tr('＋ Nova conta fixa')}</button>
-${perm==='granted'?'':`<section class="card opt"><h3>${tr('🔔 Ative os avisos')}</h3><p>${perm==='denied'?tr('As notificações estão bloqueadas para este app. Libere em Configurações do Android > Apps > Meu Bolso > Notificações.'):perm==='unsupported'?tr('Este navegador não permite notificações. Use o calendário para receber os lembretes.'):tr('Permita notificações para que o celular avise sobre as contas fixas.')}</p>${perm==='default'?'<button class="btn sm primary" data-a="notif">'+tr('Permitir notificações')+'</button>':''}</section>`}
+${perm==='granted'?'':`<section class="card opt"><h3>${tr('🔔 Ative os avisos')}</h3><p>${perm==='denied'?tr('As notificações estão bloqueadas para este app. Libere em Configurações do Android > Apps > Finanças Pessoais > Notificações.'):perm==='unsupported'?tr('Este navegador não permite notificações. Use o calendário para receber os lembretes.'):tr('Permita notificações para que o celular avise sobre as contas fixas.')}</p>${perm==='default'?'<button class="btn sm primary" data-a="notif">'+tr('Permitir notificações')+'</button>':''}</section>`}
 <div class="sech"><h2>${tr('Contas de {0}',MES[+ym.slice(5,7)-1])}</h2></div>
 <div class="list">${rows||'<div class="empty">'+tr('Nenhuma conta fixa neste mês.')+'<br>'+tr('Cadastre aluguel, internet, escola e outras contas que se repetem todo mês.')+'</div>'}</div>
 ${bills.length?`<section class="card opt" style="margin-top:14px"><h3>${tr('Lembretes no calendário')}</h3><p>${NATIVE?tr('Gera um arquivo .ics com os próximos 12 vencimentos para importar em um calendário, se você quiser um segundo aviso.'):tr('Gera um arquivo .ics com os próximos 12 vencimentos. Importe no Google Agenda para receber o aviso mesmo com o app fechado.')}</p><button class="btn sm" data-a="fxics">${tr('Exportar lembretes (.ics)')}</button></section>`:''}
@@ -3318,7 +3326,7 @@ function vOpt(){
 <section class="card opt"><h3>${tr('Notificações')}</h3><p>${tr('Estado:')} <b>${perm==='granted'?tr('permitidas'):perm==='denied'?tr('bloqueadas'):perm==='unsupported'?tr('indisponíveis neste navegador'):tr('ainda não permitidas')}</b>. ${NATIVE?tr('Os alertas das contas fixas são agendados no próprio Android e chegam na hora marcada, mesmo com o app fechado.'):tr('Os alertas das contas fixas disparam enquanto o app está aberto ou em segundo plano recente; para garantir aviso com o app fechado, exporte os lembretes para o calendário na aba Fixas.')}</p><div class="row">${perm==='default'?'<button class="btn sm primary" data-a="notif">'+tr('Permitir notificações')+'</button>':''}${perm==='granted'?'<button class="btn sm" data-a="notiftest">'+tr('Enviar teste')+'</button>':''}</div></section>
 <section class="card opt"><h3>${tr('Armazenamento')}</h3><div class="kv"><span>${tr('Dados protegidos contra limpeza automática')}</span><b>${S.persisted==null?'—':S.persisted?tr('Sim'):tr('Não')}</b></div><div class="kv"><span>${tr('Lançamentos')}</span><b>${D.tx.length}</b></div><div class="kv"><span>${tr('Contas fixas')}</span><b>${D.fixed.length}</b></div><p style="margin-top:10px">${tr('Os dados ficam só neste aparelho e neste endereço do app. Limpar os dados do navegador ou desinstalar o app apaga tudo, por isso mantenha o backup em dia.')}</p></section>
 <section class="card opt"><h3>${tr('Zona de risco')}</h3><p>${tr('Apaga todos os lançamentos, contas fixas e configurações deste aparelho.')}</p><button class="btn danger" data-a="wipe">${tr('Apagar todos os dados')}</button></section>
-<div class="hint" style="text-align:center;margin-top:18px">Meu Bolso · ${tr('versão')} 1.9${NATIVE?' ('+tr('app Android')+')':''}</div>
+<div class="hint" style="text-align:center;margin-top:18px">Finanças Pessoais · ${tr('versão')} 2.0${NATIVE?' ('+tr('app Android')+')':''}</div>
 <div class="hint" style="text-align:center">${tr('Desenvolvido por:')} <b>Willian R Rocha</b></div>
 <div class="hint" style="text-align:center">${tr('Data da última versão atualizada:')} <b>${fmtDateFull(BUILD_DATE)}</b></div>
 <div class="endpad"></div></div>`;
@@ -3415,7 +3423,7 @@ function showBkBar(){
  b.innerHTML=D.cfg.backup.pending&&D.cfg.backup.every?`<button class="pill" data-a="bkpend"><span>💾</span><span>${tr('Backup pendente. Toque para salvar o arquivo.')}</span></button>`:'';
 }
 function importObject(o,label){
- if(!o||o.app!=='meubolso'||!Array.isArray(o.tx)||!Array.isArray(o.fixed)){toast('Este arquivo não é um backup do Meu Bolso');return}
+ if(!o||o.app!=='meubolso'||!Array.isArray(o.tx)||!Array.isArray(o.fixed)){toast('Este arquivo não é um backup do Finanças Pessoais');return}
  const tx=o.tx.filter(t=>t&&typeof t.id==='string'&&typeof t.date==='string'&&isValidDate(t.date)&&Number.isFinite(t.v)&&t.v>0);
  const fx=o.fixed.filter(b=>b&&typeof b.id==='string'&&b.desc&&Number.isFinite(b.v)&&b.day>=1&&b.day<=31&&/^\d{4}-\d{2}$/.test(b.start)).map(b=>({...b,months:Number.isInteger(b.months)&&b.months>0?b.months:0}));
  dlg('Substituir dados atuais?',`${label}\n${tr('Contém {0} lançamentos e {1} contas fixas. Uma cópia interna dos dados atuais será guardada antes.',tx.length,fx.length)}`,[
@@ -3471,7 +3479,7 @@ async function askNotif(){
   toast(S.nperm==='granted'?'Notificações ativadas':'Notificações não permitidas');
   await refreshNative();
   if(S.nperm==='granted'){
-   if(S.nexact&&S.nexact!=='granted')dlg('Permitir alarmes exatos','Para os avisos chegarem na hora marcada, libere "Alarmes e lembretes" para o Meu Bolso na próxima tela.',[{t:'Abrir configuração',cls:'primary',fn:()=>{try{ln.changeExactNotificationSetting()}catch(e){}}},{t:'Agora não',cls:'ghost'}]);
+   if(S.nexact&&S.nexact!=='granted')dlg('Permitir alarmes exatos','Para os avisos chegarem na hora marcada, libere "Alarmes e lembretes" para o Finanças Pessoais na próxima tela.',[{t:'Abrir configuração',cls:'primary',fn:()=>{try{ln.changeExactNotificationSetting()}catch(e){}}},{t:'Agora não',cls:'ghost'}]);
    syncNative();
   }
   render();return;
@@ -3523,7 +3531,7 @@ async function scheduleTriggers(){
 const icsD=d=>`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
 const icsE=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
 function icsText(bills){
- const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Meu Bolso//PT-BR','CALSCALE:GREGORIAN'],stamp=icsD(new Date())+'',cur=todayStr().slice(0,7);
+ const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Financas Pessoais//PT-BR','CALSCALE:GREGORIAN'],stamp=icsD(new Date())+'',cur=todayStr().slice(0,7);
  for(const b of bills)for(let i=0;i<12;i++){
   const ym=ymAdd(cur,i);if(!activeIn(b,ym)||isPaid(b,ym))continue;
   const due=dateInYM(ym,b.day),st=b.alert?alertAt(b,ym):new Date(due+'T09:00:00'),en=new Date(st.getTime()+30*60000);
@@ -3568,7 +3576,7 @@ async function makePDF(){
  const rr=(X,Y,w,h,r,f)=>{x.beginPath();if(x.roundRect)x.roundRect(X,Y,w,h,r);else x.rect(X,Y,w,h);x.fillStyle=f;x.fill()};
  const T=(s,X,Y,sz,wt,col,al)=>{x.font=`${wt} ${sz}px ${F0}`;x.fillStyle=col;x.textAlign=al||'left';x.fillText(tr(s),X,Y)};
  const fit=(s,mw,sz,wt)=>{x.font=`${wt} ${sz}px ${F0}`;if(x.measureText(s).width<=mw)return s;while(s.length>1&&x.measureText(s+'…').width>mw)s=s.slice(0,-1);return s+'…'};
- const head=(title,sub)=>{const g=x.createLinearGradient(0,0,0,220);g.addColorStop(0,THEME.p);g.addColorStop(1,THEME.p2);x.fillStyle=g;x.fillRect(0,0,W,220);T('Meu Bolso',60,70,30,700,'rgba(255,255,255,.85)');T(title,60,135,54,800,'#fff');T(sub,60,182,28,500,'rgba(255,255,255,.9)');T(tr('Gerado em {0}',fmtDateFull(todayStr())),W-60,70,24,500,'rgba(255,255,255,.8)','right')};
+ const head=(title,sub)=>{const g=x.createLinearGradient(0,0,0,220);g.addColorStop(0,THEME.p);g.addColorStop(1,THEME.p2);x.fillStyle=g;x.fillRect(0,0,W,220);T('Finanças Pessoais',60,70,30,700,'rgba(255,255,255,.85)');T(title,60,135,54,800,'#fff');T(sub,60,182,28,500,'rgba(255,255,255,.9)');T(tr('Gerado em {0}',fmtDateFull(todayStr())),W-60,70,24,500,'rgba(255,255,255,.8)','right')};
  const sec=(s,Y)=>T(s,60,Y,34,800,'#1B1720');
  // ---- página 1
  newPage();head('Relatório financeiro',ymLabel(ym));
@@ -3618,7 +3626,7 @@ async function makePDF(){
    const neg=t.sav?t.mov==='credito':t.kind==='conta';T((neg?'− ':'+ ')+fmt(t.v),W-80,Y,22,800,t.sav?THEME.p:neg?'#D92D4A':'#0B8F5E','right')});
   if(!list.length)T('Nenhum lançamento neste mês.',60,360,24,500,'#6D6678');
  }
- pages.forEach((c,i)=>{const g=c.getContext('2d');g.font=`500 20px ${F0}`;g.fillStyle='#9A93A6';g.textAlign='center';g.fillText(tr('Meu Bolso · página {0} de {1}',i+1,pages.length),W/2,H-36)});
+ pages.forEach((c,i)=>{const g=c.getContext('2d');g.font=`500 20px ${F0}`;g.fillStyle='#9A93A6';g.textAlign='center';g.fillText(tr('Finanças Pessoais · página {0} de {1}',i+1,pages.length),W/2,H-36)});
  return buildPDF(pages);
 }
 function buildPDF(canvases){
@@ -3725,7 +3733,7 @@ const ACT={
  fxpaid(el){togglePaid(el.dataset.id)},
  async fxics(){const r=await saveFile('meubolso-contas-fixas.ics',icsText(D.fixed),'text/calendar');toast(r==='ok'?'Arquivo de calendário gerado':r==='declined'?'Cancelado':'Não foi possível gerar o arquivo nesta tela')},
  notif(){askNotif()},
- async notiftest(){const ok=await notify('Meu Bolso','Notificações funcionando neste aparelho.','teste');toast(ok?'Notificação enviada':'Não foi possível enviar')},
+ async notiftest(){const ok=await notify('Finanças Pessoais','Notificações funcionando neste aparelho.','teste');toast(ok?'Notificação enviada':'Não foi possível enviar')},
  simai(el){askClaude(promptSav(),$('#simai'),el)},
  aitips(el){askClaude(promptTips(),$('#aitxt'),el)},
  bknow(){backupNow()},
@@ -3809,8 +3817,8 @@ async function boot(){
  if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().then(p=>{S.persisted=p;if(S.tab==='opt'&&!S.ov.length)render()}).catch(()=>{})}
   if(!ok)setTimeout(()=>toast('Armazenamento local indisponível: os dados valem só até fechar o app'),800);
  checkAlerts();autoBackupTick();showBkBar();scheduleTriggers();
- setInterval(()=>{checkAlerts();autoBackupTick()},60000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkAlerts();autoBackupTick()}});
+ setInterval(()=>{checkAlerts();autoBackupTick();refreshToday()},60000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkAlerts();autoBackupTick();refreshToday()}});
 }
 try{applyTheme(localStorage.getItem('mb_theme')||'roxo')}catch(e){applyTheme('roxo')}
 try{setLang(localStorage.getItem('mb_lang')||'pt')}catch(e){setLang('pt')}

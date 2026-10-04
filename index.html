@@ -2516,6 +2516,11 @@ const I18N_ROWS=[
 "Comparar com o mês anterior e buscar o motivo do aumento ajuda a voltar ao patamar normal.",
 "Comparing with the previous month and finding the reason for the increase helps you return to normal.",
 "Comparar con el mes anterior y buscar el motivo del aumento ayuda a volver al nivel normal."
+],
+[
+"Preencha o nome em cada idioma. Campos em branco usam o nome do idioma atual.",
+"Fill in the name in each language. Blank fields use the name from the current language.",
+"Rellene el nombre en cada idioma. Los campos vacíos usan el nombre del idioma actual."
 ]
 ];
 
@@ -2640,7 +2645,7 @@ const DB={db:null,mem:{},
  set(k,v){if(!this.db){this.mem[k]=v;return Promise.resolve()}return new Promise(res=>{try{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();t.onabort=()=>res()}catch(e){res()}})}
 };
 const D={tx:[],fixed:[],cfg:{}};
-const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],renames:{},emojis:{},theme:'roxo',interest:{}});
+const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],names:{},emojis:{},theme:'roxo',interest:{}});
 const interestOf=y=>Math.max(0,Math.round(((D.cfg.interest||{})[String(y)])||0));
 const NATIVE=!!(window.Capacitor&&typeof Capacitor.isNativePlatform==='function'&&Capacitor.isNativePlatform());
 const _pl={};
@@ -2650,10 +2655,17 @@ const persist=()=>{if(NATIVE){clearTimeout(syncT);syncT=setTimeout(()=>{if(typeo
 const S={tab:'home',ym:ymOf(todayStr()),cm:ymOf(todayStr()),f:{sort:'date_desc',q:'',kind:'all',cat:''},ov:[],hist:true,simDep:null,swReg:null,cap:{dl:null,sample:null},persisted:null,dirOK:false};
 
 /* ================= categorias (padrão + personalizadas) ================= */
-const baseName=id=>{const c=BASE_CATS.find(x=>x.id===id);return (LANG!=='pt'&&CATNAME[LANG]&&CATNAME[LANG][id])||(c&&c.name)||id};
+const defName=(id,l)=>{const c=BASE_CATS.find(x=>x.id===id);return l==='pt'?((c&&c.name)||id):((CATNAME[l]&&CATNAME[l][id])||(c&&c.name)||id)};
+const rawCat=id=>{const b=BASE_CATS.find(x=>x.id===id);return b?{...b,base:true}:(D.cfg.cats||[]).find(x=>x.id===id)};
+/* nome de uma categoria em um idioma: nome digitado pelo usuário nesse idioma; senão a tradução padrão (padrão) ou o nome de criação (personalizada) */
+function catNameIn(c,l){
+ const nm=((D.cfg.names||{})[c.id])||{};
+ if(nm[l])return nm[l];
+ return c.base?defName(c.id,l):c.name;
+}
 function rebuildCats(){
- const rem=new Set(D.cfg.removed||[]),ren=D.cfg.renames||{},emo=D.cfg.emojis||{};
- const all=BASE_CATS.map(c=>({...c,name:ren[c.id]||baseName(c.id),ico:emo[c.id]||c.ico})).concat(D.cfg.cats||[]);
+ const rem=new Set(D.cfg.removed||[]),emo=D.cfg.emojis||{};
+ const all=BASE_CATS.map(c=>{const r={...c,base:true};return {...c,name:catNameIn(r,LANG),ico:emo[c.id]||c.ico}}).concat((D.cfg.cats||[]).map(c=>({...c,name:catNameIn(c,LANG)})));
  CATBY=Object.fromEntries(all.map(c=>[c.id,c]));
  CATS=all.filter(c=>!rem.has(c.id)).sort((a,b)=>a.name.localeCompare(b.name,LOC));
 }
@@ -3229,7 +3241,9 @@ function vOpt(){
 }
 
 /* ================= gerenciar categorias ================= */
-let CN={name:'',k:'d',ico:'🏷️',err:''},CE=null;
+const emptyNames=()=>({pt:'',en:'',es:''});
+let CN={names:emptyNames(),k:'d',ico:'🏷️',err:''},CE=null;
+const nameFields=(names,ctx)=>Object.entries(LANGS).map(([l,L])=>`<div class="fld" style="margin:8px 0"><label for="${ctx}_n_${l}">${L.f} ${L.n}${l===LANG?' *':''}</label><input id="${ctx}_n_${l}" class="inp" data-f="${ctx}_name" data-l="${l}" maxlength="32" placeholder="${l===LANG?tr('Ex.: Consultoria'):''}" value="${esc(names[l]||'')}"></div>`).join('');
 const emojiGrid=(sel,ctx)=>`<div class="emogrid" data-ctx="${ctx}">${EMOJIS.map(e=>`<button type="button" class="emo ${e===sel?'on':''}" data-a="emo" data-ctx="${ctx}" data-e="${e}" aria-label="${e}">${e}</button>`).join('')}</div>`;
 function catmgrHtml(){
  const mine=new Set((D.cfg.cats||[]).map(c=>c.id)),KL={r:'Receita',d:'Despesa',b:'Receita e despesa'};
@@ -3237,7 +3251,7 @@ function catmgrHtml(){
  const k=(v,l)=>`<button class="${CN.k===v?'on':''}" data-a="cnk" data-v="${v}">${tr(l)}</button>`;
  return `<div class="scr-h" style="padding-bottom:26px"><div class="top" style="margin-bottom:0"><button class="xb" data-a="close" aria-label="${tr('Voltar')}">‹</button><h2>${tr('Categorias')}</h2></div></div>
  <div class="body" style="max-width:640px;margin:14px auto 0"><section class="card"><h2>${tr('Nova categoria')}</h2>
-  <div class="fld" style="margin-top:0"><label for="cn_n">${tr('Nome')}</label><input id="cn_n" class="inp" data-f="cn_name" maxlength="32" placeholder="${tr('Ex.: Consultoria')}" value="${esc(CN.name)}"></div>
+  <div class="fld" style="margin-top:0"><span class="lbl">${tr('Nome')}</span>${nameFields(CN.names,'cn')}<div class="hint">${tr('Preencha o nome em cada idioma. Campos em branco usam o nome do idioma atual.')}</div></div>
   <div class="fld"><span class="lbl">${tr('Usar em')}</span><div class="seg">${k('d','Despesas')}${k('r','Receitas')}${k('b','Ambos')}</div></div>
   <div class="fld"><span class="lbl">${tr('Emoji')}</span><div class="emorow"><span class="emoprev" id="emoprev_cn">${CN.ico}</span><span class="hint" style="margin:0">${tr('Escolha um emoji abaixo')}</span></div>${emojiGrid(CN.ico,'cn')}</div>
   ${CN.err?`<div class="err">${esc(tr(CN.err))}</div>`:''}<button class="btn primary block" data-a="cnadd">${tr('Adicionar categoria')}</button></section>
@@ -3247,7 +3261,7 @@ function catmgrHtml(){
   ${(D.cfg.removed||[]).length?`<button class="btn sm" style="margin-top:12px" data-a="catrestore">${tr('Restaurar categorias padrão excluídas ({0})',D.cfg.removed.length)}</button>`:''}
   <div class="endpad"></div></div>`;
 }
-const catEditHtml=()=>`<div class="sheet"><div class="sh-h"><h2>${tr('Editar categoria')}</h2><button class="xb" data-a="close" aria-label="${tr('Fechar')}">✕</button></div><div class="sh-b"><div class="fld"><label for="ce_n">${tr('Nome da categoria')}</label><input id="ce_n" class="inp" data-f="ce_name" maxlength="32" value="${esc(CE.name)}"></div>
+const catEditHtml=()=>`<div class="sheet"><div class="sh-h"><h2>${tr('Editar categoria')}</h2><button class="xb" data-a="close" aria-label="${tr('Fechar')}">✕</button></div><div class="sh-b"><div class="fld"><span class="lbl">${tr('Nome da categoria')}</span>${nameFields(CE.names,'ce')}<div class="hint">${tr('Preencha o nome em cada idioma. Campos em branco usam o nome do idioma atual.')}</div></div>
  <div class="fld"><span class="lbl">${tr('Emoji')}</span><div class="emorow"><span class="emoprev" id="emoprev_ce">${CE.ico}</span><span class="hint" style="margin:0">${tr('Escolha um emoji abaixo')}</span></div>${emojiGrid(CE.ico,'ce')}</div>
  ${CE.err?`<div class="err">${esc(tr(CE.err))}</div>`:''}<div class="hint">${tr('Os lançamentos e contas fixas que usam essa categoria passam a mostrar o novo nome e o novo emoji.')}</div></div><div class="sh-f"><button class="btn primary" data-a="cesave">${tr('Salvar')}</button></div></div>`;
 /* ================= render ================= */
@@ -3272,7 +3286,7 @@ async function saveFile(name,data,mime,opt={}){
  if(opt.share&&navigator.canShare){try{const file=new File([blob],name,{type:mime});if(navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return 'ok'}}catch(e){if(e&&e.name==='AbortError')return 'declined'}}
  try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);return 'ok'}catch(e){return 'error'}
 }
-const exportObj=()=>({app:'meubolso',version:1,exportedAt:new Date().toISOString(),tx:D.tx,fixed:D.fixed,cfg:{goal:D.cfg.goal,yield:D.cfg.yield,theme:D.cfg.theme,cats:D.cfg.cats||[],removed:D.cfg.removed||[],renames:D.cfg.renames||{},emojis:D.cfg.emojis||{},lang:D.cfg.lang,interest:D.cfg.interest||{}}});
+const exportObj=()=>({app:'meubolso',version:1,exportedAt:new Date().toISOString(),tx:D.tx,fixed:D.fixed,cfg:{goal:D.cfg.goal,yield:D.cfg.yield,theme:D.cfg.theme,cats:D.cfg.cats||[],removed:D.cfg.removed||[],names:D.cfg.names||{},emojis:D.cfg.emojis||{},lang:D.cfg.lang,interest:D.cfg.interest||{}}});
 const backupName=()=>{const d=new Date();return `meubolso-backup-${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`};
 
 /* ================= backup ================= */
@@ -3324,7 +3338,10 @@ function importObject(o,label){
   {t:'Importar e substituir',cls:'primary',fn:()=>{saveSnap();D.tx=tx;D.fixed=fx;if(o.cfg){if(o.cfg.goal)D.cfg.goal=o.cfg.goal;if(o.cfg.yield!=null)D.cfg.yield=o.cfg.yield;
    if(Array.isArray(o.cfg.cats)){const have=new Set((D.cfg.cats||[]).map(c=>c.id));D.cfg.cats=(D.cfg.cats||[]).concat(o.cfg.cats.filter(c=>c&&typeof c.id==='string'&&c.name&&['r','d','b'].includes(c.k)&&!have.has(c.id)&&!BASE_CATS.some(b=>b.id===c.id)).map(c=>({id:c.id,name:String(c.name).slice(0,32),ico:String(c.ico||'🏷️').slice(0,8),k:c.k})))}
    if(o.cfg.interest&&typeof o.cfg.interest==='object'){const it={};for(const k of Object.keys(o.cfg.interest)){const v=Math.round(+o.cfg.interest[k]);if(/^\d{4}$/.test(k)&&Number.isFinite(v)&&v>0)it[k]=v}D.cfg.interest=it}
-   if(o.cfg.renames&&typeof o.cfg.renames==='object'){const rn={};for(const k of Object.keys(o.cfg.renames)){const v=o.cfg.renames[k];if(typeof v==='string'&&v.trim())rn[k]=v.trim().slice(0,32)}D.cfg.renames=rn}
+   {const nm={};const put=(id,l,v)=>{if(typeof id==='string'&&LANGS[l]&&typeof v==='string'&&v.trim()){nm[id]=nm[id]||{};nm[id][l]=v.trim().slice(0,32)}};
+    if(o.cfg.renames&&typeof o.cfg.renames==='object')for(const k of Object.keys(o.cfg.renames))put(k,'pt',o.cfg.renames[k]);
+    if(o.cfg.names&&typeof o.cfg.names==='object')for(const k of Object.keys(o.cfg.names)){const n=o.cfg.names[k];if(n&&typeof n==='object')for(const l of Object.keys(n))put(k,l,n[l])}
+    if(Object.keys(nm).length||o.cfg.names)D.cfg.names=nm}
    if(o.cfg.emojis&&typeof o.cfg.emojis==='object'){const em={};for(const k of Object.keys(o.cfg.emojis)){const v=o.cfg.emojis[k];if(typeof v==='string'&&v&&EMOJIS.includes(v))em[k]=v}D.cfg.emojis=em}
    if(LANGS[o.cfg.lang]){D.cfg.lang=o.cfg.lang;setLang(D.cfg.lang);try{localStorage.setItem('mb_lang',LANG)}catch(e){}}
    if(Array.isArray(o.cfg.removed))D.cfg.removed=o.cfg.removed.filter(x=>typeof x==='string');
@@ -3553,15 +3570,20 @@ const ACT={
  cym(el){S.cm=ymAdd(S.cm,+el.dataset.d);ovSet('card',cardHtml())},
  cymnow(){S.cm=todayStr().slice(0,7);ovSet('card',cardHtml())},
  theme(el){D.cfg.theme=el.dataset.k;applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',THEME.name)}catch(e){}persist();render();toast('Cor alterada')},
- catmgr(){CN={name:'',k:'d',ico:'🏷️',err:''};ovOpen('catmgr',catmgrHtml())},
+ catmgr(){CN={names:emptyNames(),k:'d',ico:'🏷️',err:''};ovOpen('catmgr',catmgrHtml())},
  cnk(el){CN.k=el.dataset.v;ovSet('catmgr',catmgrHtml())},
  cnadd(){
-  const name=CN.name.trim();CN.err='';
-  if(!name)CN.err='Informe o nome da categoria.';
-  else if(CATS.some(c=>c.name.toLowerCase()===name.toLowerCase()))CN.err='Já existe uma categoria com esse nome.';
+  CN.err='';const cur=(CN.names[LANG]||'').trim(),langs=Object.keys(LANGS);
+  if(!cur)CN.err='Informe o nome da categoria.';
+  else{
+   const dup=langs.some(l=>{const v=((CN.names[l]||'').trim()||cur).toLowerCase();return CATS.some(c=>catNameIn(rawCat(c.id),l).toLowerCase()===v)});
+   if(dup)CN.err='Já existe uma categoria com esse nome.';
+  }
   if(CN.err){ovSet('catmgr',catmgrHtml());return}
-  D.cfg.cats=(D.cfg.cats||[]).concat([{id:'c_'+uid(),name,ico:CN.ico||'🏷️',k:CN.k}]);rebuildCats();persist();
-  CN={name:'',k:CN.k,ico:'🏷️',err:''};ovSet('catmgr',catmgrHtml());toast('Categoria adicionada');
+  const id='c_'+uid(),nm={};langs.forEach(l=>{nm[l]=(CN.names[l]||'').trim()||cur});
+  D.cfg.cats=(D.cfg.cats||[]).concat([{id,name:cur,ico:CN.ico||'🏷️',k:CN.k}]);D.cfg.names=D.cfg.names||{};D.cfg.names[id]=nm;
+  rebuildCats();persist();
+  CN={names:emptyNames(),k:CN.k,ico:'🏷️',err:''};ovSet('catmgr',catmgrHtml());toast('Categoria adicionada');
  },
  catdel(el){
   const id=el.dataset.id,c=CATBY[id];if(!c)return;const u=catUsage(id);
@@ -3573,7 +3595,7 @@ const ACT={
    if((D.cfg.cats||[]).some(x=>x.id===id))D.cfg.cats=D.cfg.cats.filter(x=>x.id!==id);else D.cfg.removed=(D.cfg.removed||[]).concat([id]);
    rebuildCats();persist();ovSet('catmgr',catmgrHtml());toast('Categoria excluída')}},{t:'Cancelar',cls:'ghost'}]);
  },
- catedit(el){const c=CATBY[el.dataset.id];if(!c)return;CE={id:c.id,name:c.name,ico:c.ico,err:''};ovOpen('catedit',catEditHtml(),'sheetbg')},
+ catedit(el){const raw=rawCat(el.dataset.id),c=CATBY[el.dataset.id];if(!raw||!c)return;const names={};Object.keys(LANGS).forEach(l=>{names[l]=catNameIn(raw,l)});CE={id:c.id,names,ico:c.ico,err:''};ovOpen('catedit',catEditHtml(),'sheetbg')},
  emo(el){
   const ctx=el.dataset.ctx,e=el.dataset.e;if(ctx==='cn')CN.ico=e;else if(CE)CE.ico=e;
   const g=el.closest('.emogrid');if(g)g.querySelectorAll('.emo').forEach(b=>b.classList.toggle('on',b===el));
@@ -3581,18 +3603,19 @@ const ACT={
  },
  lang(el){D.cfg.lang=el.dataset.k;setLang(D.cfg.lang);try{localStorage.setItem('mb_lang',LANG)}catch(e){}persist();render();toast('Idioma alterado')},
  cesave(){
-  const name=CE.name.trim();CE.err='';
-  if(!name)CE.err='Informe o nome da categoria.';
-  else if(CATS.some(c=>c.id!==CE.id&&c.name.toLowerCase()===name.toLowerCase()))CE.err='Já existe uma categoria com esse nome.';
-  if(CE.err){ovSet('catedit',catEditHtml());return}
-  const mine=(D.cfg.cats||[]).find(c=>c.id===CE.id);
-  if(mine){mine.name=name;mine.ico=CE.ico||mine.ico}
+  CE.err='';const raw=rawCat(CE.id),langs=Object.keys(LANGS),cur=(CE.names[LANG]||'').trim();
+  const val=l=>(CE.names[l]||'').trim()||(raw.base?defName(CE.id,l):cur);
+  if(!cur)CE.err='Informe o nome da categoria.';
   else{
-   D.cfg.renames=D.cfg.renames||{};D.cfg.emojis=D.cfg.emojis||{};
-   const base=BASE_CATS.find(c=>c.id===CE.id);
-   if(base&&baseName(CE.id)===name)delete D.cfg.renames[CE.id];else D.cfg.renames[CE.id]=name;
-   if(base&&base.ico===CE.ico)delete D.cfg.emojis[CE.id];else D.cfg.emojis[CE.id]=CE.ico;
+   const dup=langs.some(l=>{const v=val(l).toLowerCase();return CATS.some(c=>c.id!==CE.id&&catNameIn(rawCat(c.id),l).toLowerCase()===v)});
+   if(dup)CE.err='Já existe uma categoria com esse nome.';
   }
+  if(CE.err){ovSet('catedit',catEditHtml());return}
+  D.cfg.names=D.cfg.names||{};const nm={};
+  langs.forEach(l=>{const v=val(l);if(raw.base){if(v!==defName(CE.id,l))nm[l]=v}else nm[l]=v});
+  if(Object.keys(nm).length)D.cfg.names[CE.id]=nm;else delete D.cfg.names[CE.id];
+  if(raw.base){D.cfg.emojis=D.cfg.emojis||{};if(raw.ico===CE.ico)delete D.cfg.emojis[CE.id];else D.cfg.emojis[CE.id]=CE.ico}
+  else{const mine=(D.cfg.cats||[]).find(c=>c.id===CE.id);if(mine){mine.name=cur;mine.ico=CE.ico||mine.ico}}
   rebuildCats();persist();closeTop();ovSet('catmgr',catmgrHtml());toast('Categoria atualizada');
  },
  catrestore(){D.cfg.removed=[];rebuildCats();persist();ovSet('catmgr',catmgrHtml());toast('Categorias restauradas')},
@@ -3648,8 +3671,8 @@ document.addEventListener('input',e=>{
  const el=e.target,f=el.dataset&&el.dataset.f;if(!f)return;
  if(el.dataset.mask==='money'){const c=maskMoney(el);if(f==='v'){F.v=c;const p=$('#f_prev');if(p)p.textContent=cardPreview(F)}else if(f==='x_v')FX.v=c;return}
  if(f==='x_n'){FX.n=parseInt(el.value,10)||0;const p=$('#x_prev');if(p)p.textContent=fxPreview(FX);return}
- if(f==='ce_name'){CE.name=el.value;return}
- if(f==='cn_name'){CN.name=el.value;return}if(f==='cn_ico'){CN.ico=el.value;return}
+ if(f==='ce_name'){CE.names[el.dataset.l]=el.value;return}
+ if(f==='cn_name'){CN.names[el.dataset.l]=el.value;return}if(f==='cn_ico'){CN.ico=el.value;return}
  if(f==='desc')F.desc=el.value;else if(f==='x_desc')FX.desc=el.value;else if(f==='q'){S.f.q=el.value;render()}
 });
 document.addEventListener('change',e=>{
@@ -3691,7 +3714,7 @@ async function boot(){
  const ok=await DB.open();
  const [tx,fixed,cfg,snaps]=await Promise.all([DB.get('tx'),DB.get('fixed'),DB.get('cfg'),DB.get('snaps')]);
  D.tx=Array.isArray(tx)?tx:[];D.fixed=Array.isArray(fixed)?fixed:[];
- D.cfg={...CFG0(),...(cfg||{})};D.cfg.backup={...CFG0().backup,...((cfg&&cfg.backup)||{})};if(!Array.isArray(D.cfg.notified))D.cfg.notified=[];if(!Array.isArray(D.cfg.cats))D.cfg.cats=[];if(!Array.isArray(D.cfg.removed))D.cfg.removed=[];if(!D.cfg.interest||typeof D.cfg.interest!=='object')D.cfg.interest={};if(!D.cfg.renames||typeof D.cfg.renames!=='object')D.cfg.renames={};if(!D.cfg.emojis||typeof D.cfg.emojis!=='object')D.cfg.emojis={};
+ D.cfg={...CFG0(),...(cfg||{})};D.cfg.backup={...CFG0().backup,...((cfg&&cfg.backup)||{})};if(!Array.isArray(D.cfg.notified))D.cfg.notified=[];if(!Array.isArray(D.cfg.cats))D.cfg.cats=[];if(!Array.isArray(D.cfg.removed))D.cfg.removed=[];if(!D.cfg.interest||typeof D.cfg.interest!=='object')D.cfg.interest={};if(!D.cfg.names||typeof D.cfg.names!=='object')D.cfg.names={};if(D.cfg.renames&&typeof D.cfg.renames==='object'){for(const k of Object.keys(D.cfg.renames)){const v=D.cfg.renames[k];if(typeof v==='string'&&v.trim()){D.cfg.names[k]=D.cfg.names[k]||{};if(!D.cfg.names[k].pt)D.cfg.names[k].pt=v.trim()}}delete D.cfg.renames;persist()}if(!D.cfg.emojis||typeof D.cfg.emojis!=='object')D.cfg.emojis={};
  setLang(D.cfg.lang||LANG);rebuildCats();applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',THEME.name)}catch(e){}
  S.snaps=Array.isArray(snaps)?snaps:[];
  S.dirOK=NATIVE?true:(typeof window.showDirectoryPicker==='function'&&window.top===window.self);

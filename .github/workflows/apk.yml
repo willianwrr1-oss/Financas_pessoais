@@ -20,11 +20,10 @@ jobs:
       - name: Baixar o código
         uses: actions/checkout@v4
 
-      - name: Exigir repositório privado
+      - name: Aviso sobre repositório público
         if: ${{ github.event.repository.private == false }}
         run: |
-          echo "::error::Este repositório é público e a chave de assinatura ficaria exposta. Em Settings > Danger Zone > Change visibility, torne-o privado e rode de novo."
-          exit 1
+          echo "::warning::Repositório público: a pasta signing/ (chave de assinatura) fica visível a qualquer pessoa. O Update do app exige repositório público para ler as Releases; mantenha a chave atual para continuar atualizando por cima."
 
       - uses: actions/setup-node@v4
         with:
@@ -52,6 +51,24 @@ jobs:
             git push
           fi
 
+      - name: Ler a versão do app
+        id: ver
+        run: |
+          cat > /tmp/ver.js <<'EOF'
+          const fs = require('fs');
+          const s = fs.readFileSync('index.html', 'utf8');
+          const m = /^const APP_HISTORY=(.*);$/m.exec(s);
+          if (!m) { console.error('APP_HISTORY não encontrado no index.html'); process.exit(1); }
+          const h = JSON.parse(m[1])[0];
+          if (!h || !/^[0-9][0-9A-Za-z.]*$/.test(h.v)) { console.error('Versão inválida: ' + (h && h.v)); process.exit(1); }
+          const code = Math.floor(Date.now() / 60000);
+          let body = '## Novidades da versão ' + h.v + '\n\n' + (h.n || []).map(x => '- ' + x).join('\n') + '\n\nversionCode: ' + code + '\n';
+          fs.writeFileSync('release-notes.md', body);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'vname=' + h.v + '\nvcode=' + code + '\n');
+          EOF
+          node /tmp/ver.js
+          cat release-notes.md
+
       - name: Instalar dependências
         run: npm ci
 
@@ -64,7 +81,7 @@ jobs:
           grep -c 'capacitor.js' www/index.html
           npx cap add android
           pip install pillow
-          RUN=${{ github.run_number }} python3 patch_android.py
+          RUN=${{ github.run_number }} VNAME=${{ steps.ver.outputs.vname }} VCODE=${{ steps.ver.outputs.vcode }} python3 patch_android.py
           npx cap sync android
 
       - name: Aceitar licenças do Android SDK
@@ -72,9 +89,24 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
 
-      - name: Compilar
+      - name: Guardar cache do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Compilar (até 4 tentativas, por causa do 429 do Maven Central)
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon
+        run: |
+          for i in 1 2 3 4; do
+            ./gradlew assembleRelease --no-daemon && exit 0
+            echo "::warning::Tentativa $i falhou; esperando para tentar de novo"
+            sleep $((i * 40))
+          done
+          exit 1
 
       - name: Assinar o APK
         run: |
@@ -82,19 +114,27 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           PASS=$(cat signing/senha.txt)
           "$BT/zipalign" -p -f 4 "$APK" alinhado.apk
-          "$BT/apksigner" sign --ks signing/release.jks --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --out meubolso.apk alinhado.apk
-          "$BT/apksigner" verify meubolso.apk
+          "$BT/apksigner" sign --ks signing/release.jks --ks-pass "pass:$PASS" --key-pass "pass:$PASS" --out FinancasPessoais.apk alinhado.apk
+          "$BT/apksigner" verify FinancasPessoais.apk
+          {
+            echo "### Assinatura do APK"
+            echo "versionName: ${{ steps.ver.outputs.vname }} · versionCode: ${{ steps.ver.outputs.vcode }}"
+            echo '```'
+            "$BT/apksigner" verify --print-certs FinancasPessoais.apk | grep -i "SHA-256"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Guardar o APK
         uses: actions/upload-artifact@v4
         with:
-          name: meubolso-apk
-          path: meubolso.apk
+          name: FinancasPessoais-apk
+          path: FinancasPessoais.apk
 
       - name: Publicar na aba Releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "v${{ github.run_number }}" meubolso.apk \
-            --title "Meu Bolso v${{ github.run_number }}" \
-            --notes "APK assinado. Baixe o arquivo meubolso.apk abaixo e instale por cima da versão anterior."
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.vname }}-${{ steps.ver.outputs.vcode }}
+          name: Finanças Pessoais ${{ steps.ver.outputs.vname }}
+          body_path: release-notes.md
+          files: FinancasPessoais.apk
+          make_latest: true

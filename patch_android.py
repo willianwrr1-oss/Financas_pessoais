@@ -4,6 +4,9 @@ from PIL import Image, ImageDraw
 
 RES = 'android/app/src/main/res'
 RUN = os.environ.get('RUN', '1')
+# versão: o workflow lê APP_VERSION do index.html (VNAME) e calcula um versionCode que sempre cresce (VCODE)
+VNAME = os.environ.get('VNAME') or ('1.5.' + RUN)
+VCODE = os.environ.get('VCODE') or RUN
 COR = '#820AD1'
 
 # 1) permissão de alarme exato (concedida na instalação no Android 13+)
@@ -13,13 +16,28 @@ if 'USE_EXACT_ALARM' not in s:
     s = s.replace('<uses-permission android:name="android.permission.INTERNET" />',
                   '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />')
     assert 'USE_EXACT_ALARM' in s, 'manifest não alterado'
+# update dentro do app: permissão para abrir o instalador e FileProvider próprio (authority ${applicationId}.updates)
+if 'REQUEST_INSTALL_PACKAGES' not in s:
+    s = s.replace('<uses-permission android:name="android.permission.INTERNET" />',
+                  '<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />')
+    assert 'REQUEST_INSTALL_PACKAGES' in s, 'permissão de instalação não adicionada'
+if 'UpdateFileProvider' not in s:
+    prov = ('    <provider android:name="com.willian.meubolso.UpdateFileProvider" android:authorities="${applicationId}.updates" '
+            'android:exported="false" android:grantUriPermissions="true">\n'
+            '            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/fin_update_paths" />\n'
+            '        </provider>\n    </application>')
+    assert s.count('</application>') == 1, 'manifest sem </application>'
+    s = s.replace('</application>', prov)
 open(p, 'w', encoding='utf-8').write(s)
+os.makedirs(RES + '/xml', exist_ok=True)
+open(RES + '/xml/fin_update_paths.xml', 'w', encoding='utf-8').write(
+    '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="update" path="update/" />\n</paths>\n')
 
 # 2) versão (cada compilação tem versionCode maior, para atualizar por cima)
 p = 'android/app/build.gradle'
 s = open(p, encoding='utf-8').read()
-s, n1 = re.subn(r'versionCode \d+', 'versionCode ' + RUN, s)
-s, n2 = re.subn(r'versionName "[^"]*"', 'versionName "1.5.' + RUN + '"', s)
+s, n1 = re.subn(r'versionCode \d+', 'versionCode ' + VCODE, s)
+s, n2 = re.subn(r'versionName "[^"]*"', 'versionName "' + VNAME + '"', s)
 assert n1 == 1 and n2 == 1, 'build.gradle não alterado'
 open(p, 'w', encoding='utf-8').write(s)
 
@@ -238,6 +256,192 @@ public class BackupFolderPlugin extends Plugin {
 pkg = 'android/app/src/main/java/com/willian/meubolso'
 os.makedirs(pkg, exist_ok=True)
 open(pkg + '/BackupFolderPlugin.java', 'w', encoding='utf-8').write(BACKUP_PLUGIN)
+UPDATE_PLUGIN = r'''package com.willian.meubolso;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
+/** Atualização dentro do app: baixa o APK da Release do GitHub e abre o instalador do Android. */
+@CapacitorPlugin(name = "AppUpdate")
+public class UpdatePlugin extends Plugin {
+    private static final int MIN_SIZE = 500000;
+
+    @PluginMethod
+    public void info(PluginCall call) {
+        try {
+            Context c = getContext();
+            PackageInfo pi = c.getPackageManager().getPackageInfo(c.getPackageName(), 0);
+            long code = Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+            JSObject r = new JSObject();
+            r.put("versionCode", code);
+            r.put("versionName", pi.versionName);
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("info_failed");
+        }
+    }
+
+    @PluginMethod
+    public void install(PluginCall call) {
+        final String url = call.getString("url");
+        if (url == null || !url.startsWith("https://")) {
+            call.reject("not_https");
+            return;
+        }
+        Context c = getContext();
+        if (Build.VERSION.SDK_INT >= 26 && !c.getPackageManager().canRequestPackageInstalls()) {
+            try {
+                Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + c.getPackageName()));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                c.startActivity(i);
+            } catch (Exception ignored) {
+                // se a tela de ajustes não abrir, o app já explica o que fazer
+            }
+            JSObject r = new JSObject();
+            r.put("status", "need_permission");
+            call.resolve(r);
+            return;
+        }
+        new Thread(() -> download(call, url)).start();
+    }
+
+    private void download(PluginCall call, String url) {
+        HttpURLConnection conn = null;
+        try {
+            Context c = getContext();
+            File dir = new File(c.getCacheDir(), "update");
+            if (!dir.exists() && !dir.mkdirs()) {
+                call.reject("no_cache_dir");
+                return;
+            }
+            File[] old = dir.listFiles();
+            if (old != null) {
+                for (File f : old) {
+                    f.delete();
+                }
+            }
+            File out = new File(dir, "FinancasPessoais.apk");
+
+            String cur = url;
+            for (int hop = 0; hop < 8; hop++) {
+                if (!cur.startsWith("https://")) {
+                    call.reject("not_https");
+                    return;
+                }
+                conn = (HttpURLConnection) new URL(cur).openConnection();
+                conn.setInstanceFollowRedirects(false);
+                conn.setConnectTimeout(20000);
+                conn.setReadTimeout(30000);
+                conn.setRequestProperty("User-Agent", "FinancasPessoais");
+                int code = conn.getResponseCode();
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
+                    String loc = conn.getHeaderField("Location");
+                    conn.disconnect();
+                    conn = null;
+                    if (loc == null) {
+                        call.reject("redirect_without_location");
+                        return;
+                    }
+                    cur = new URL(new URL(cur), loc).toString();
+                    continue;
+                }
+                if (code != 200) {
+                    call.reject("http_" + code);
+                    return;
+                }
+                break;
+            }
+            if (conn == null) {
+                call.reject("too_many_redirects");
+                return;
+            }
+
+            long total = conn.getContentLengthLong();
+            long done = 0;
+            long lastEmit = 0;
+            try (InputStream in = conn.getInputStream(); OutputStream os = new FileOutputStream(out)) {
+                byte[] buf = new byte[32768];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    os.write(buf, 0, n);
+                    done += n;
+                    long now = System.currentTimeMillis();
+                    if (now - lastEmit > 200) {
+                        lastEmit = now;
+                        emit(done, total);
+                    }
+                }
+                os.flush();
+            }
+            emit(done, total);
+
+            if (out.length() < MIN_SIZE || (total > 0 && out.length() != total)) {
+                out.delete();
+                call.reject("incomplete_download");
+                return;
+            }
+            PackageManager pm = c.getPackageManager();
+            PackageInfo ai = pm.getPackageArchiveInfo(out.getAbsolutePath(), 0);
+            if (ai == null) {
+                out.delete();
+                call.reject("invalid_apk");
+                return;
+            }
+            if (!c.getPackageName().equals(ai.packageName)) {
+                out.delete();
+                call.reject("wrong_package");
+                return;
+            }
+
+            Uri uri = FileProvider.getUriForFile(c, c.getPackageName() + ".updates", out);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            c.startActivity(i);
+            JSObject r = new JSObject();
+            r.put("status", "installing");
+            call.resolve(r);
+        } catch (Exception e) {
+            String m = e.getMessage();
+            call.reject(e.getClass().getSimpleName() + (m == null ? "" : ": " + m));
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+    }
+
+    private void emit(long done, long total) {
+        JSObject p = new JSObject();
+        p.put("done", done);
+        p.put("total", total);
+        notifyListeners("updateProgress", p);
+    }
+}
+'''
+open(pkg + '/UpdatePlugin.java', 'w', encoding='utf-8').write(UPDATE_PLUGIN)
+open(pkg + '/UpdateFileProvider.java', 'w', encoding='utf-8').write('''package com.willian.meubolso;
+
+/** FileProvider próprio do update (o do Capacitor já usa outra authority). */
+public class UpdateFileProvider extends androidx.core.content.FileProvider {}
+''')
 open(pkg + '/MainActivity.java', 'w', encoding='utf-8').write('''package com.willian.meubolso;
 
 import android.os.Bundle;
@@ -247,8 +451,9 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(BackupFolderPlugin.class);
+        registerPlugin(UpdatePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
 ''')
-print('Projeto Android ajustado (versionCode %s)' % RUN)
+print('Projeto Android ajustado (versão %s, versionCode %s)' % (VNAME, VCODE))

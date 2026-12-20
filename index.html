@@ -86,6 +86,15 @@ h1,h2,h3{margin:0}
 .ovl.sheetbg{background:rgba(20,8,32,.55);display:flex;align-items:flex-end;justify-content:center}
 @keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.ovl{animation:none}}
+.nbadge{position:relative;isolation:isolate;display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border-radius:50%;background:#1D9E75;color:#FAC775;font-size:12px;font-weight:800;line-height:1}
+.nbadge::before{content:"";position:absolute;inset:0;border-radius:50%;background:#1D9E75;z-index:-1;animation:nbp 1.8s ease-out infinite}
+@keyframes nbp{0%{transform:scale(1);opacity:.55}100%{transform:scale(2.1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.nbadge::before{animation:none;opacity:.25;transform:scale(1.5)}}
+#nav .nic{position:relative;display:inline-flex}
+#nav .nic .nbadge{position:absolute;top:-6px;right:-10px;width:16px;height:16px;font-size:11px}
+.updbar{height:12px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:6px}
+.updbar i{display:block;height:100%;width:0;background:var(--p);transition:width .2s}
+.updnotes{white-space:pre-wrap;font-size:13.5px;background:var(--bg);border-radius:12px;padding:10px 12px;margin-top:6px;max-height:220px;overflow:auto}
 .sheet{background:var(--bg);width:100%;max-width:640px;max-height:94vh;border-radius:26px 26px 0 0;display:flex;flex-direction:column;overflow:hidden}
 .sheet .sh-h{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px;background:var(--bg)}
 .sheet .sh-h h2{font-size:19px;font-weight:800}
@@ -2582,7 +2591,46 @@ const I18N_ROWS=[
 "{0} de {1} de {2}",
 "{0} {1} {2}",
 "{0} de {1} de {2}"
-]
+],
+["Atualização do app", "App update", "Actualización de la app"],
+["Verifique se há uma versão nova publicada e atualize por cima, mantendo seus dados.", "Check whether a new version has been published and update in place, keeping your data.", "Compruebe si hay una versión nueva publicada y actualice encima, conservando sus datos."],
+["Versão instalada", "Installed version", "Versión instalada"],
+["código {0}", "code {0}", "código {0}"],
+["Última verificação", "Last check", "Última comprobación"],
+["nunca", "never", "nunca"],
+["Verificar agora", "Check now", "Comprobar ahora"],
+["Verificando…", "Checking…", "Comprobando…"],
+["Simular nova versão", "Simulate new version", "Simular nueva versión"],
+["Simulação: no aparelho, o download começaria agora.", "Simulation: on the device, the download would start now.", "Simulación: en el dispositivo, la descarga empezaría ahora."],
+["Nova versão {0}", "New version {0}", "Nueva versión {0}"],
+["Nova versão disponível", "New version available", "Nueva versión disponible"],
+["Publicada em", "Published on", "Publicada el"],
+["Tamanho", "Size", "Tamaño"],
+["Novidades", "What's new", "Novedades"],
+["Atualizar agora", "Update now", "Actualizar ahora"],
+["Ignorar esta versão", "Ignore this version", "Ignorar esta versión"],
+["Voltar a avisar", "Notify me again", "Volver a avisar"],
+["Versão {0} ignorada.", "Version {0} ignored.", "Versión {0} ignorada."],
+["Versão ignorada", "Version ignored", "Versión ignorada"],
+["Você está na versão mais recente.", "You are on the latest version.", "Está en la versión más reciente."],
+["Busca automática", "Automatic check", "Búsqueda automática"],
+["Só quando eu pedir", "Only when I ask", "Solo cuando yo lo pida"],
+["Sempre que abrir o app", "Every time I open the app", "Cada vez que abra la app"],
+["Uma vez por dia", "Once a day", "Una vez al día"],
+["Uma vez por semana", "Once a week", "Una vez por semana"],
+["Horário", "Time", "Hora"],
+["A busca automática só roda com o app aberto. Nada é baixado nem instalado sem você tocar em “Atualizar agora”.", "The automatic check only runs while the app is open. Nothing is downloaded or installed unless you tap “Update now”.", "La búsqueda automática solo funciona con la app abierta. No se descarga ni instala nada sin que toque “Actualizar ahora”."],
+["Baixando… {0}%", "Downloading… {0}%", "Descargando… {0}%"],
+["Baixando…", "Downloading…", "Descargando…"],
+["Falha ao atualizar: {0}", "Update failed: {0}", "Error al actualizar: {0}"],
+["Baixar pelo navegador", "Download in browser", "Descargar con el navegador"],
+["Permissão necessária: ative “Permitir desta fonte” para o app, volte e toque em “Atualizar agora” de novo.", "Permission needed: turn on “Allow from this source” for the app, come back and tap “Update now” again.", "Permiso necesario: active “Permitir desde esta fuente” para la app, vuelva y toque “Actualizar ahora” otra vez."],
+["O instalador do Android foi aberto. Confirme a instalação.", "The Android installer is open. Confirm the installation.", "Se abrió el instalador de Android. Confirme la instalación."],
+["A primeira instalação com este recurso precisa ser manual: baixe o APK na aba Releases do GitHub. Depois dela, as atualizações passam a ser feitas dentro do app.", "The first installation with this feature must be manual: download the APK from the GitHub Releases tab. After that, updates are done inside the app.", "La primera instalación con esta función debe ser manual: descargue el APK en la pestaña Releases de GitHub. Después, las actualizaciones se hacen dentro de la app."],
+["Ainda não há versão publicada.", "No version has been published yet.", "Aún no hay versión publicada."],
+["Limite de consultas do GitHub atingido. Tente de novo mais tarde.", "GitHub request limit reached. Try again later.", "Se alcanzó el límite de consultas de GitHub. Inténtelo más tarde."],
+["Resposta inesperada do GitHub.", "Unexpected response from GitHub.", "Respuesta inesperada de GitHub."],
+["Sem internet ou GitHub indisponível.", "No internet or GitHub unavailable.", "Sin internet o GitHub no disponible."]
 ];
 
 'use strict';
@@ -2680,7 +2728,10 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 let BRL,NUM2,NUM0,PCT1;
 function buildFmt(){const g={useGrouping:'always'};BRL=new Intl.NumberFormat(LOC,{style:'currency',currency:'BRL',currencyDisplay:'narrowSymbol',...g});NUM2=new Intl.NumberFormat(LOC,{minimumFractionDigits:2,maximumFractionDigits:2,...g});NUM0=new Intl.NumberFormat(LOC,{maximumFractionDigits:0,...g});PCT1=new Intl.NumberFormat(LOC,{maximumFractionDigits:1,...g})}
 buildFmt();
-const BUILD_DATE='2026-10-04';
+const BUILD_DATE='2026-12-20';
+/* histórico de versões: o primeiro item é a versão atual (o workflow lê esta linha para nomear a Release) */
+const APP_HISTORY=[{"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
+const APP_VERSION=APP_HISTORY[0].v;
 const fmt=c=>BRL.format(c/100);
 const fmtN=c=>NUM2.format(c/100);
 const fmtI=c=>NUM0.format(c/100);
@@ -2706,7 +2757,7 @@ const DB={db:null,mem:{},
  set(k,v){if(!this.db){this.mem[k]=v;return Promise.resolve()}return new Promise(res=>{try{const t=this.db.transaction('kv','readwrite');t.objectStore('kv').put(v,k);t.oncomplete=()=>res();t.onerror=()=>res();t.onabort=()=>res()}catch(e){res()}})}
 };
 const D={tx:[],fixed:[],cfg:{}};
-const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],names:{},emojis:{},theme:'roxo',interest:{},goals:{}});
+const CFG0=()=>({goal:80,yield:0.5,backup:{every:0,dest:'internal',lastSnap:0,lastExt:0,pending:false},notified:[],cats:[],removed:[],names:{},emojis:{},theme:'roxo',interest:{},goals:{},upd:{last:0,found:null,ignored:0,freq:'manual',time:'09:00',lastAuto:0}});
 const monthDeposits=ym=>D.tx.reduce((s,t)=>s+(t.sav&&t.mov==='credito'&&t.date.startsWith(ym)?t.v:0),0);
 /* meta mensal de depósito: vale do mês em que foi definida até a próxima alteração */
 function goalFor(ym){const g=D.cfg.goals||{};let best=0;for(const k of Object.keys(g).sort()){if(k<=ym)best=g[k];else break}return Math.max(0,Math.round(best||0))}
@@ -3001,7 +3052,7 @@ const ICON={
 };
 function navBar(){
  const T=[['home',tr('Início')],['sav',tr('Poupança')],['fix',tr('Fixas')],['ind',tr('Indicadores')],['opt',tr('Opções')]];
- $('#nav').innerHTML=`<div class="in">${T.map(([k,l])=>`<button data-a="tab" data-t="${k}" class="${S.tab===k?'on':''}" ${S.tab===k?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${l}</button>`).join('')}</div>`;
+ $('#nav').innerHTML=`<div class="in">${T.map(([k,l])=>`<button data-a="tab" data-t="${k}" class="${S.tab===k?'on':''}" ${S.tab===k?'aria-current="page"':''}><span class="nic"><svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>${k==='opt'?updBadge():''}</span>${l}</button>`).join('')}</div>`;
 }
 
 /* ================= lançamentos: lista e filtros ================= */
@@ -3320,16 +3371,126 @@ function vOpt(){
 </section>
 <section class="card opt"><h3>${tr('Idioma')}</h3><p>${tr('Escolha o idioma do aplicativo.')}</p><div class="row">${Object.entries(LANGS).map(([k,l])=>`<button class="swatch ${LANG===k?'on':''}" data-a="lang" data-k="${k}" aria-pressed="${LANG===k}"><span style="font-size:22px;line-height:1">${l.f}</span>${l.n}</button>`).join('')}</div></section>
 <section class="card opt"><h3>${tr('Cor do aplicativo')}</h3><p>${tr('Escolha a cor principal. O ícone na tela inicial do celular continua roxo.')}</p><div class="row">${Object.entries(THEMES).map(([k,t])=>`<button class="swatch ${THEME.name===k?'on':''}" data-a="theme" data-k="${k}" aria-pressed="${THEME.name===k}"><i style="background:${t.c}"></i>${tr(t.n)}</button>`).join('')}</div></section>
+<section class="card opt"><h3>${tr('Atualização do app')}</h3><p>${tr('Verifique se há uma versão nova publicada e atualize por cima, mantendo seus dados.')}</p><div class="kv"><span>${tr('Versão instalada')}</span><b>${esc(updVer())}</b></div><button class="btn primary" style="margin-top:12px" data-a="updopen"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>Update${updBadge()}</button></section>
 <section class="card opt"><h3>${tr('Categorias')}</h3><p>${tr('{0} categorias ativas, em ordem alfabética. Cadastre novas, edite ou exclua as que não usa.',CATS.length)}</p><button class="btn" data-a="catmgr">${tr('Gerenciar categorias')}</button></section>
 <section class="card opt"><h3>${tr('Importar banco de dados')}</h3><p>${tr('Use ao trocar de celular: escolha um arquivo .json gerado pelo backup. Os dados atuais serão substituídos (uma cópia interna é guardada antes).')}</p><button class="btn" data-a="imp">${tr('Escolher arquivo de backup')}</button><input type="file" id="impf" accept=".json,application/json" hidden></section>
 <section class="card opt"><h3>${tr('Relatório em PDF')}</h3><p>${tr('Dashboard de {0} com resumo, gráficos, sugestões e a lista de lançamentos do mês.',ymLabel(S.ym))}</p><button class="btn primary" data-a="pdf">${tr('Gerar relatório em PDF')}</button></section>
 <section class="card opt"><h3>${tr('Notificações')}</h3><p>${tr('Estado:')} <b>${perm==='granted'?tr('permitidas'):perm==='denied'?tr('bloqueadas'):perm==='unsupported'?tr('indisponíveis neste navegador'):tr('ainda não permitidas')}</b>. ${NATIVE?tr('Os alertas das contas fixas são agendados no próprio Android e chegam na hora marcada, mesmo com o app fechado.'):tr('Os alertas das contas fixas disparam enquanto o app está aberto ou em segundo plano recente; para garantir aviso com o app fechado, exporte os lembretes para o calendário na aba Fixas.')}</p><div class="row">${perm==='default'?'<button class="btn sm primary" data-a="notif">'+tr('Permitir notificações')+'</button>':''}${perm==='granted'?'<button class="btn sm" data-a="notiftest">'+tr('Enviar teste')+'</button>':''}</div></section>
 <section class="card opt"><h3>${tr('Armazenamento')}</h3><div class="kv"><span>${tr('Dados protegidos contra limpeza automática')}</span><b>${S.persisted==null?'—':S.persisted?tr('Sim'):tr('Não')}</b></div><div class="kv"><span>${tr('Lançamentos')}</span><b>${D.tx.length}</b></div><div class="kv"><span>${tr('Contas fixas')}</span><b>${D.fixed.length}</b></div><p style="margin-top:10px">${tr('Os dados ficam só neste aparelho e neste endereço do app. Limpar os dados do navegador ou desinstalar o app apaga tudo, por isso mantenha o backup em dia.')}</p></section>
 <section class="card opt"><h3>${tr('Zona de risco')}</h3><p>${tr('Apaga todos os lançamentos, contas fixas e configurações deste aparelho.')}</p><button class="btn danger" data-a="wipe">${tr('Apagar todos os dados')}</button></section>
-<div class="hint" style="text-align:center;margin-top:18px">Finanças Pessoais · ${tr('versão')} 2.0${NATIVE?' ('+tr('app Android')+')':''}</div>
+<div class="hint" style="text-align:center;margin-top:18px">Finanças Pessoais · ${tr('versão')} ${APP_VERSION}${NATIVE?' ('+tr('app Android')+')':''}</div>
 <div class="hint" style="text-align:center">${tr('Desenvolvido por:')} <b>Willian R Rocha</b></div>
 <div class="hint" style="text-align:center">${tr('Data da última versão atualizada:')} <b>${fmtDateFull(BUILD_DATE)}</b></div>
 <div class="endpad"></div></div>`;
+}
+
+/* ================= update (Releases do GitHub) ================= */
+const UPD_REPO='willianwrr1-oss/Financas_pessoais';
+const UPD_API='https://api.github.com/repos/'+UPD_REPO+'/releases/latest';
+const UPD0=()=>({last:0,found:null,ignored:0,freq:'manual',time:'09:00',lastAuto:0});
+const U=()=>{if(!D.cfg.upd||typeof D.cfg.upd!=='object')D.cfg.upd=UPD0();return D.cfg.upd};
+S.upd={busy:false,err:'',ierr:'',msg:'',prog:null,cur:null,sim:false};
+const updVer=()=>S.upd.cur?S.upd.cur.name:APP_VERSION;
+function updNewer(){const f=U().found;if(!f)return false;if(S.upd.sim)return true;const c=S.upd.cur;return !!c&&f.code>c.code}
+const updHasNew=()=>updNewer()&&U().ignored!==U().found.code;
+const updBadge=()=>updHasNew()?`<span class="nbadge" role="img" aria-label="${tr('Nova versão disponível')}">!</span>`:'';
+const updParseTag=t=>{const m=/^v?(.+)-(\d+)$/.exec(String(t||''));return m?{name:m[1],code:parseInt(m[2],10)}:null};
+async function updFetch(){
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),15000);
+ try{
+  const r=await fetch(UPD_API,{headers:{Accept:'application/vnd.github+json'},cache:'no-store',signal:ctl.signal});
+  if(r.status===404)throw new Error('none');
+  if(r.status===403||r.status===429)throw new Error('limit');
+  if(!r.ok)throw new Error('bad');
+  const j=await r.json(),t=updParseTag(j.tag_name),a=(j.assets||[]).find(x=>/\.apk$/i.test(x.name||''));
+  if(!t||!a||!a.browser_download_url)throw new Error('bad');
+  return {tag:j.tag_name,name:t.name,code:t.code,date:j.published_at||'',body:String(j.body||''),url:a.browser_download_url,size:+a.size||0};
+ }finally{clearTimeout(to)}
+}
+function updErrMsg(e){
+ const m=e&&e.message;
+ if(m==='none')return tr('Ainda não há versão publicada.');
+ if(m==='limit')return tr('Limite de consultas do GitHub atingido. Tente de novo mais tarde.');
+ if(m==='bad')return tr('Resposta inesperada do GitHub.');
+ return tr('Sem internet ou GitHub indisponível.');
+}
+function updRefresh(){
+ navBar();
+ if(S.ov.includes('upd'))ovSet('upd',updHtml());
+ if(S.tab==='opt')render();
+}
+async function updCheck(auto){
+ if(S.upd.busy)return;
+ const u=U();S.upd.busy=true;S.upd.err='';updRefresh();
+ try{u.found=await updFetch();S.upd.sim=false}catch(e){S.upd.err=updErrMsg(e)}
+ u.last=Date.now();if(auto)u.lastAuto=u.last;
+ S.upd.busy=false;persist();updRefresh();
+}
+function updAutoTick(kind){
+ const u=U(),f=u.freq;if(f==='manual'||S.upd.busy)return;
+ const now=Date.now();
+ if(f==='open'){if(kind!=='tick'&&now-u.lastAuto>300000)updCheck(true);return}
+ const[h,m]=String(u.time||'09:00').split(':').map(Number),at=new Date();at.setHours(h||0,m||0,0,0);
+ if(now>=at.getTime()&&u.lastAuto<at.getTime()&&(f==='daily'||now-u.lastAuto>=6*864e5))updCheck(true);
+}
+function updBar(){
+ const p=S.upd.prog;if(!p)return;
+ const pc=p.total?Math.min(100,Math.round(p.done*100/p.total)):0;
+ const b=$('#updfill'),t=$('#updtxt');
+ if(b)b.style.width=pc+'%';
+ if(t)t.textContent=p.total?tr('Baixando… {0}%',pc):tr('Baixando…');
+}
+async function updInstall(){
+ const u=U(),f=u.found,P=PL('AppUpdate');if(!f)return;
+ if(!(NATIVE&&P)){if(S.upd.sim){toast('Simulação: no aparelho, o download começaria agora.');return}window.open(f.url,'_blank');return}
+ S.upd.ierr='';S.upd.msg='';S.upd.prog={done:0,total:f.size||0};ovSet('upd',updHtml());updBar();
+ try{
+  const r=await P.install({url:f.url});
+  S.upd.msg=r&&r.status==='need_permission'?tr('Permissão necessária: ative “Permitir desta fonte” para o app, volte e toque em “Atualizar agora” de novo.'):tr('O instalador do Android foi aberto. Confirme a instalação.');
+ }catch(e){S.upd.ierr=tr('Falha ao atualizar: {0}',String((e&&e.message)||e))}
+ S.upd.prog=null;ovSet('upd',updHtml());
+}
+function updHtml(){
+ const u=U(),f=u.found,cur=S.upd.cur,p=S.upd.prog;
+ const last=u.last?fmtTs(u.last):tr('nunca');
+ const top=`<section class="card opt"><h3>${tr('Atualização do app')}</h3>
+  <div class="kv"><span>${tr('Versão instalada')}</span><b>${esc(updVer())}${cur?' · '+tr('código {0}',cur.code):''}</b></div>
+  <div class="kv"><span>${tr('Última verificação')}</span><b>${last}</b></div>
+  ${S.upd.err?`<div class="err" style="margin-top:10px">${esc(S.upd.err)}</div>`:''}
+  <div class="row" style="margin-top:12px"><button class="btn primary" data-a="updcheck" ${S.upd.busy?'disabled':''}>${S.upd.busy?tr('Verificando…'):tr('Verificar agora')}</button>${NATIVE?'':'<button class="btn sm" data-a="updsim">'+tr('Simular nova versão')+'</button>'}</div></section>`;
+ let nv='';
+ if(f&&updNewer()){
+  const ign=u.ignored===f.code&&!S.upd.sim;
+  const notes=f.body.split('\n').filter(l=>!/^\s*versionCode\s*:/i.test(l)).join('\n').trim().slice(0,1500);
+  const dt=f.date?new Date(f.date).toLocaleDateString(LOC):'—';
+  const sz=f.size?(f.size/1048576).toLocaleString(LOC,{maximumFractionDigits:1})+' MB':'—';
+  let act;
+  if(p){const pc=p.total?Math.min(100,Math.round(p.done*100/p.total)):0;act=`<div class="updbar"><i id="updfill" style="width:${pc}%"></i></div><div class="hint" id="updtxt">${p.total?tr('Baixando… {0}%',pc):tr('Baixando…')}</div>`}
+  else act=(ign?`<div class="hint">${tr('Versão {0} ignorada.',esc(f.name))}</div>`:'')+`<div class="row" style="margin-top:12px"><button class="btn primary" data-a="updgo">${tr('Atualizar agora')}</button>${ign?`<button class="btn" data-a="updunign">${tr('Voltar a avisar')}</button>`:`<button class="btn" data-a="updlater">${tr('Agora não')}</button><button class="btn" data-a="updign">${tr('Ignorar esta versão')}</button>`}</div>`;
+  nv=`<section class="card opt"><h3>${tr('Nova versão {0}',esc(f.name))}</h3>
+  <div class="kv"><span>${tr('Publicada em')}</span><b>${esc(dt)}</b></div><div class="kv"><span>${tr('Tamanho')}</span><b>${esc(sz)}</b></div>
+  ${notes?`<span class="lbl" style="margin-top:12px">${tr('Novidades')}</span><div class="updnotes">${esc(notes)}</div>`:''}
+  ${act}
+  ${S.upd.ierr?`<div class="err" style="margin-top:10px">${esc(S.upd.ierr)}</div>${NATIVE?`<button class="btn sm" data-a="updweb">${tr('Baixar pelo navegador')}</button>`:''}`:''}
+  ${S.upd.msg?`<div class="hint" style="margin-top:10px">${esc(S.upd.msg)}</div>`:''}
+  ${NATIVE?`<div class="hint" style="margin-top:10px">${tr('A primeira instalação com este recurso precisa ser manual: baixe o APK na aba Releases do GitHub. Depois dela, as atualizações passam a ser feitas dentro do app.')}</div>`:''}</section>`;
+ }else if(f&&!S.upd.err){nv=`<section class="card opt"><p style="margin:0">✓ ${tr('Você está na versão mais recente.')}</p></section>`}
+ const fq=(v,l)=>`<option value="${v}" ${u.freq===v?'selected':''}>${tr(l)}</option>`;
+ const auto=`<section class="card opt"><h3>${tr('Busca automática')}</h3>
+  <div class="fld" style="margin-top:0"><label for="u_f">${tr('Frequência')}</label><select id="u_f" class="inp" data-f="upd_freq">${fq('manual','Só quando eu pedir')}${fq('open','Sempre que abrir o app')}${fq('daily','Uma vez por dia')}${fq('weekly','Uma vez por semana')}</select></div>
+  ${u.freq==='daily'||u.freq==='weekly'?`<div class="fld"><label for="u_t">${tr('Horário')}</label><input id="u_t" type="time" class="inp" data-f="upd_time" value="${esc(u.time||'09:00')}"></div>`:''}
+  <div class="hint">${tr('A busca automática só roda com o app aberto. Nada é baixado nem instalado sem você tocar em “Atualizar agora”.')}</div></section>`;
+ return `<div class="scr-h" style="padding-bottom:26px"><div class="top" style="margin-bottom:0"><button class="xb" data-a="close" aria-label="${tr('Voltar')}">‹</button><h2>Update</h2></div></div>
+<div class="body" style="max-width:640px;margin:14px auto 0">${top}${nv}${auto}<div class="endpad"></div></div>`;
+}
+function updBoot(){
+ const u=U();if(u.found&&u.found.code===99999999)u.found=null;
+ const P=PL('AppUpdate');
+ if(NATIVE&&P){
+  try{P.addListener('updateProgress',e=>{if(!S.upd.prog)return;S.upd.prog={done:+e.done||0,total:+e.total||S.upd.prog.total};updBar()})}catch(e){}
+  P.info().then(r=>{S.upd.cur={code:+r.versionCode,name:String(r.versionName)};updRefresh()}).catch(()=>{});
+ }
+ updAutoTick('boot');
 }
 
 /* ================= gerenciar categorias ================= */
@@ -3713,6 +3874,14 @@ const ACT={
  },
  catrestore(){D.cfg.removed=[];rebuildCats();persist();ovSet('catmgr',catmgrHtml());toast('Categorias restauradas')},
  close(){closeTop()},
+ updopen(){ovOpen('upd',updHtml());const o=$('#ov-upd');if(o)o.scrollTop=0},
+ updcheck(){updCheck(false)},
+ updgo(){updInstall()},
+ updlater(){closeTop()},
+ updign(){const u=U();if(u.found){u.ignored=u.found.code;persist();updRefresh();toast('Versão ignorada')}},
+ updunign(){U().ignored=0;persist();updRefresh()},
+ updweb(){const f=U().found;if(f&&f.url)window.open(f.url,'_blank')},
+ updsim(){const u=U();u.found={tag:'v9.9-99999999',name:'9.9',code:99999999,date:new Date().toISOString(),body:'Versão simulada, só para ver o layout.\nversionCode: 99999999',url:'#',size:7340032};S.upd.sim=true;S.upd.err='';updRefresh()},
  filter(){ovOpen('filter',filterHtml(),'sheetbg')},
  fset(el){S.f[el.dataset.k]=el.dataset.v;ovSet('filter',filterHtml());render()},
  freset(){S.f={sort:'date_desc',q:'',kind:'all',cat:''};if(S.ov.includes('filter'))ovSet('filter',filterHtml());render()},
@@ -3787,6 +3956,8 @@ document.addEventListener('change',e=>{
   case 'simdep':S.simDep=+el.dataset.c||0;render();break;
   case 'goal_dep':{const v=+el.dataset.c||0;setGoal(S.ym,v);persist();render();toast(v>0?'Meta salva':'Meta removida');break}
   case 'juros':{D.cfg.interest=D.cfg.interest||{};const y=S.ym.slice(0,4),v=+el.dataset.c||0;if(v>0)D.cfg.interest[y]=v;else delete D.cfg.interest[y];persist();render();toast(v>0?'Juros salvos':'Juros removidos');break}
+  case 'upd_freq':U().freq=el.value;persist();updRefresh();break;
+  case 'upd_time':if(/^\d{2}:\d{2}$/.test(el.value)){U().time=el.value;persist()}break;
   case 'goal':{const v=parseInt(el.value,10);D.cfg.goal=Number.isFinite(v)?Math.min(200,Math.max(1,v)):80;persist();render();break}
   case 'bkEvery':D.cfg.backup.every=+el.value;persist();render();autoBackupTick();break;
   case 'bkDest':D.cfg.backup.dest=el.value;persist();render();break;
@@ -3812,13 +3983,13 @@ async function boot(){
  setLang(D.cfg.lang||LANG);rebuildCats();applyTheme(D.cfg.theme);try{localStorage.setItem('mb_theme',THEME.name)}catch(e){}
  S.snaps=Array.isArray(snaps)?snaps:[];
  S.dirOK=NATIVE?true:(typeof window.showDirectoryPicker==='function'&&window.top===window.self);
- render();registerSW();initCaps();
+ render();registerSW();initCaps();updBoot();
  if(NATIVE){const sb=PL('SystemBars');if(sb)sb.setStyle({style:'DARK',bar:'StatusBar'}).catch(()=>{});refreshNative().then(syncNative);document.addEventListener('resume',()=>refreshNative().then(syncNative))}
  if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().then(p=>{S.persisted=p;if(S.tab==='opt'&&!S.ov.length)render()}).catch(()=>{})}
   if(!ok)setTimeout(()=>toast('Armazenamento local indisponível: os dados valem só até fechar o app'),800);
  checkAlerts();autoBackupTick();showBkBar();scheduleTriggers();
- setInterval(()=>{checkAlerts();autoBackupTick();refreshToday()},60000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkAlerts();autoBackupTick();refreshToday()}});
+ setInterval(()=>{checkAlerts();autoBackupTick();refreshToday();updAutoTick('tick')},60000);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkAlerts();autoBackupTick();refreshToday();updAutoTick('show')}});
 }
 try{applyTheme(localStorage.getItem('mb_theme')||'roxo')}catch(e){applyTheme('roxo')}
 try{setLang(localStorage.getItem('mb_lang')||'pt')}catch(e){setLang('pt')}

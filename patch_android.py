@@ -475,6 +475,10 @@ public class UpdateFileProvider extends androidx.core.content.FileProvider {}
 open(pkg + '/MainActivity.java', 'w', encoding='utf-8').write('''package com.willian.meubolso;
 
 import android.os.Bundle;
+import android.view.View;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
@@ -483,6 +487,18 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BackupFolderPlugin.class);
         registerPlugin(UpdatePlugin.class);
         super.onCreate(savedInstanceState);
+        // O app não pode ficar por baixo das barras do sistema (status, navegação, barra de tarefas do tablet).
+        // O Android 15+ força tela inteira; aqui o conteúdo recebe o recuo das barras e do teclado.
+        getWindow().getDecorView().setBackgroundColor(0xFF820AD1);
+        final View root = findViewById(android.R.id.content);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
+            Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout()
+                    | WindowInsetsCompat.Type.ime());
+            v.setPadding(b.left, b.top, b.right, b.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        ViewCompat.requestApplyInsets(root);
     }
 }
 ''')

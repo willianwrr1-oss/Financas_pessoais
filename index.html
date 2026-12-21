@@ -2772,7 +2772,7 @@ function buildFmt(){const g={useGrouping:'always'};BRL=new Intl.NumberFormat(LOC
 buildFmt();
 const BUILD_DATE='2026-12-21';
 /* histórico de versões: o primeiro item é a versão atual (o workflow lê esta linha para nomear a Release) */
-const APP_HISTORY=[{"v": "2.4", "d": "2026-12-21", "n": ["O app não fica mais por baixo das barras do Android (status, navegação e barra de tarefas do tablet) e acompanha o teclado."]}, {"v": "2.3", "d": "2026-12-21", "n": ["Layout para tablet: menu lateral, tela em duas colunas e janelas centralizadas. No celular nada muda."]}, {"v": "2.2", "d": "2026-12-21", "n": ["Update em segundo plano: o APK baixado é apagado sozinho na próxima vez que o app abrir.", "A barra de progresso mostra o tamanho baixado quando o total não é conhecido.", "Mensagem clara quando o app instalado é antigo e ainda não tem a atualização dentro do app.", "Impede dois downloads de atualização ao mesmo tempo."]}, {"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
+const APP_HISTORY=[{"v": "2.5", "d": "2026-12-21", "n": ["A faixa de cima (barra de status) e a de baixo passam a ter a cor do app, conforme o tema escolhido em Cores do aplicativo, e os ícones do Android ficam legíveis."]}, {"v": "2.4", "d": "2026-12-21", "n": ["O app não fica mais por baixo das barras do Android (status, navegação e barra de tarefas do tablet) e acompanha o teclado."]}, {"v": "2.3", "d": "2026-12-21", "n": ["Layout para tablet: menu lateral, tela em duas colunas e janelas centralizadas. No celular nada muda."]}, {"v": "2.2", "d": "2026-12-21", "n": ["Update em segundo plano: o APK baixado é apagado sozinho na próxima vez que o app abrir.", "A barra de progresso mostra o tamanho baixado quando o total não é conhecido.", "Mensagem clara quando o app instalado é antigo e ainda não tem a atualização dentro do app.", "Impede dois downloads de atualização ao mesmo tempo."]}, {"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
 const APP_VERSION=APP_HISTORY[0].v;
 const fmt=c=>BRL.format(c/100);
 const fmtN=c=>NUM2.format(c/100);
@@ -2845,7 +2845,20 @@ function applyTheme(name){
  for(const k in m)st.setProperty(k,THEME[m[k]]);
  PIE[0]=p;
  const mt=document.querySelector('meta[name=theme-color]');if(mt)mt.setAttribute('content',p);
+ setTimeout(pushBars,0);
 }
+/* ===== cor das barras do Android (faixa de cima = cor do app; faixa de baixo = fundo) ===== */
+function cssHex(v){try{const d=document.createElement('div');d.style.color=v;d.style.display='none';document.body.appendChild(d);const c=getComputedStyle(d).color;d.remove();const m=c.match(/\d+/g);if(!m)return null;return '#'+m.slice(0,3).map(n=>(+n).toString(16).padStart(2,'0')).join('')}catch(e){return null}}
+function pushBars(){
+ if(!NATIVE)return;
+ try{
+  const b=PL('Bars');if(!b)return;
+  const cs=getComputedStyle(document.documentElement),wide=window.matchMedia('(min-width:768px)').matches;
+  const top=cssHex(THEME&&THEME.p?THEME.p:cs.getPropertyValue('--p').trim()),bot=cssHex(cs.getPropertyValue(wide?'--bg':'--card').trim());
+  if(top&&bot)b.set({top,bottom:bot}).catch(()=>{});
+ }catch(e){}
+}
+try{['(prefers-color-scheme:dark)','(min-width:768px)'].forEach(q=>{const mq=window.matchMedia(q);(mq.addEventListener?mq.addEventListener('change',()=>setTimeout(pushBars,60)):0)})}catch(e){}
 /* ================= regras de cálculo ================= */
 const txMonth=ym=>D.tx.filter(t=>t.date.startsWith(ym));
 const catOf=t=>t.sav?SAVCAT:(CATBY[t.cat]||CATBY.outros_desp);
@@ -4037,7 +4050,7 @@ async function boot(){
  S.snaps=Array.isArray(snaps)?snaps:[];
  S.dirOK=NATIVE?true:(typeof window.showDirectoryPicker==='function'&&window.top===window.self);
  render();registerSW();initCaps();updBoot();
- if(NATIVE){const sb=PL('SystemBars');if(sb)sb.setStyle({style:'DARK',bar:'StatusBar'}).catch(()=>{});refreshNative().then(syncNative);document.addEventListener('resume',()=>refreshNative().then(syncNative))}
+ if(NATIVE){const sb=PL('SystemBars');if(sb)sb.setStyle({style:'DARK',bar:'StatusBar'}).catch(()=>{});pushBars();refreshNative().then(syncNative);document.addEventListener('resume',()=>refreshNative().then(syncNative))}
  if(navigator.storage&&navigator.storage.persist){navigator.storage.persist().then(p=>{S.persisted=p;if(S.tab==='opt'&&!S.ov.length)render()}).catch(()=>{})}
   if(!ok)setTimeout(()=>toast('Armazenamento local indisponível: os dados valem só até fechar o app'),800);
  checkAlerts();autoBackupTick();showBkBar();scheduleTriggers();

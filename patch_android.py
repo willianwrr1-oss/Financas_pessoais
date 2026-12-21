@@ -466,7 +466,88 @@ public class UpdatePlugin extends Plugin {
     }
 }
 '''
+BARS_PLUGIN = '''package com.willian.meubolso;
+
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.PixelFormat;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.view.Window;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+
+/** Pinta a faixa atrás da barra de status (cor do app) e atrás da barra de baixo (fundo da tela). */
+@CapacitorPlugin(name = "Bars")
+public class BarsPlugin extends Plugin {
+    static int topColor = 0xFF820AD1;
+    static int bottomColor = 0xFFF4F3F6;
+    static int topInset = 0;
+
+    static class Bg extends Drawable {
+        private final Paint paint = new Paint();
+        @Override public void draw(Canvas c) {
+            Rect r = getBounds();
+            paint.setColor(bottomColor);
+            c.drawRect(r, paint);
+            paint.setColor(topColor);
+            c.drawRect(r.left, r.top, r.right, r.top + topInset, paint);
+        }
+        @Override public void setAlpha(int a) {}
+        @Override public void setColorFilter(ColorFilter f) {}
+        @Override public int getOpacity() { return PixelFormat.OPAQUE; }
+    }
+
+    static final Bg BG = new Bg();
+
+    static void setTopInset(int px) {
+        topInset = px;
+        BG.invalidateSelf();
+    }
+
+    static boolean isLight(int c) {
+        double l = (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0;
+        return l > 0.6;
+    }
+
+    @PluginMethod
+    public void set(final PluginCall call) {
+        final String t = call.getString("top");
+        final String b = call.getString("bottom");
+        final int top;
+        final int bot;
+        try {
+            top = Color.parseColor(t);
+            bot = Color.parseColor(b);
+        } catch (Exception e) {
+            call.reject("cor inválida");
+            return;
+        }
+        getActivity().runOnUiThread(new Runnable() {
+            @Override public void run() {
+                topColor = top;
+                bottomColor = bot;
+                BG.invalidateSelf();
+                Window w = getActivity().getWindow();
+                WindowInsetsControllerCompat ctl = WindowCompat.getInsetsController(w, w.getDecorView());
+                if (ctl != null) {
+                    ctl.setAppearanceLightStatusBars(isLight(top));
+                    ctl.setAppearanceLightNavigationBars(isLight(bot));
+                }
+                call.resolve();
+            }
+        });
+    }
+}
+'''
 open(pkg + '/UpdatePlugin.java', 'w', encoding='utf-8').write(UPDATE_PLUGIN)
+open(pkg + '/BarsPlugin.java', 'w', encoding='utf-8').write(BARS_PLUGIN)
 open(pkg + '/UpdateFileProvider.java', 'w', encoding='utf-8').write('''package com.willian.meubolso;
 
 /** FileProvider próprio do update (o do Capacitor já usa outra authority). */
@@ -486,16 +567,19 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(BackupFolderPlugin.class);
         registerPlugin(UpdatePlugin.class);
+        registerPlugin(BarsPlugin.class);
         super.onCreate(savedInstanceState);
         // O app não pode ficar por baixo das barras do sistema (status, navegação, barra de tarefas do tablet).
         // O Android 15+ força tela inteira; aqui o conteúdo recebe o recuo das barras e do teclado.
         getWindow().getDecorView().setBackgroundColor(0xFF820AD1);
         final View root = findViewById(android.R.id.content);
+        root.setBackground(BarsPlugin.BG);
         ViewCompat.setOnApplyWindowInsetsListener(root, (v, insets) -> {
             Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars()
                     | WindowInsetsCompat.Type.displayCutout()
                     | WindowInsetsCompat.Type.ime());
             v.setPadding(b.left, b.top, b.right, b.bottom);
+            BarsPlugin.setTopInset(b.top);
             return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.requestApplyInsets(root);

@@ -2630,7 +2630,10 @@ const I18N_ROWS=[
 ["Ainda não há versão publicada.", "No version has been published yet.", "Aún no hay versión publicada."],
 ["Limite de consultas do GitHub atingido. Tente de novo mais tarde.", "GitHub request limit reached. Try again later.", "Se alcanzó el límite de consultas de GitHub. Inténtelo más tarde."],
 ["Resposta inesperada do GitHub.", "Unexpected response from GitHub.", "Respuesta inesperada de GitHub."],
-["Sem internet ou GitHub indisponível.", "No internet or GitHub unavailable.", "Sin internet o GitHub no disponible."]
+["Sem internet ou GitHub indisponível.", "No internet or GitHub unavailable.", "Sin internet o GitHub no disponible."],
+["Baixando… {0}", "Downloading… {0}", "Descargando… {0}"],
+["Esta versão instalada é antiga e não tem a atualização em segundo plano. Instale uma vez, manualmente, o APK da aba Releases do GitHub.", "The installed version is old and does not have background updating. Install the APK from the GitHub Releases tab manually, once.", "Esta versión instalada es antigua y no tiene la actualización en segundo plano. Instale una vez, manualmente, el APK de la pestaña Releases de GitHub."],
+["Já existe um download de atualização em andamento.", "An update download is already in progress.", "Ya hay una descarga de actualización en curso."]
 ];
 
 'use strict';
@@ -2728,9 +2731,9 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 let BRL,NUM2,NUM0,PCT1;
 function buildFmt(){const g={useGrouping:'always'};BRL=new Intl.NumberFormat(LOC,{style:'currency',currency:'BRL',currencyDisplay:'narrowSymbol',...g});NUM2=new Intl.NumberFormat(LOC,{minimumFractionDigits:2,maximumFractionDigits:2,...g});NUM0=new Intl.NumberFormat(LOC,{maximumFractionDigits:0,...g});PCT1=new Intl.NumberFormat(LOC,{maximumFractionDigits:1,...g})}
 buildFmt();
-const BUILD_DATE='2026-12-20';
+const BUILD_DATE='2026-12-21';
 /* histórico de versões: o primeiro item é a versão atual (o workflow lê esta linha para nomear a Release) */
-const APP_HISTORY=[{"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
+const APP_HISTORY=[{"v": "2.2", "d": "2026-12-21", "n": ["Update em segundo plano: o APK baixado é apagado sozinho na próxima vez que o app abrir.", "A barra de progresso mostra o tamanho baixado quando o total não é conhecido.", "Mensagem clara quando o app instalado é antigo e ainda não tem a atualização dentro do app.", "Impede dois downloads de atualização ao mesmo tempo."]}, {"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
 const APP_VERSION=APP_HISTORY[0].v;
 const fmt=c=>BRL.format(c/100);
 const fmtN=c=>NUM2.format(c/100);
@@ -3433,21 +3436,31 @@ function updAutoTick(kind){
  const[h,m]=String(u.time||'09:00').split(':').map(Number),at=new Date();at.setHours(h||0,m||0,0,0);
  if(now>=at.getTime()&&u.lastAuto<at.getTime()&&(f==='daily'||now-u.lastAuto>=6*864e5))updCheck(true);
 }
+function updProgTxt(p){
+ if(p.total)return tr('Baixando… {0}%',Math.min(100,Math.round(p.done*100/p.total)));
+ return p.done?tr('Baixando… {0}',(p.done/1048576).toLocaleString(LOC,{maximumFractionDigits:1})+' MB'):tr('Baixando…');
+}
 function updBar(){
  const p=S.upd.prog;if(!p)return;
  const pc=p.total?Math.min(100,Math.round(p.done*100/p.total)):0;
  const b=$('#updfill'),t=$('#updtxt');
- if(b)b.style.width=pc+'%';
- if(t)t.textContent=p.total?tr('Baixando… {0}%',pc):tr('Baixando…');
+ if(b){b.style.width=(p.total?pc:100)+'%';b.style.opacity=p.total?'1':'.45'}
+ if(t)t.textContent=updProgTxt(p);
+}
+function updNativeErr(e){
+ const m=String((e&&e.message)||e||'');
+ if(/not implemented|unimplemented|not available/i.test(m))return tr('Esta versão instalada é antiga e não tem a atualização em segundo plano. Instale uma vez, manualmente, o APK da aba Releases do GitHub.');
+ if(m==='busy')return tr('Já existe um download de atualização em andamento.');
+ return tr('Falha ao atualizar: {0}',m);
 }
 async function updInstall(){
- const u=U(),f=u.found,P=PL('AppUpdate');if(!f)return;
+ const u=U(),f=u.found,P=PL('AppUpdate');if(!f||S.upd.prog)return;
  if(!(NATIVE&&P)){if(S.upd.sim){toast('Simulação: no aparelho, o download começaria agora.');return}window.open(f.url,'_blank');return}
  S.upd.ierr='';S.upd.msg='';S.upd.prog={done:0,total:f.size||0};ovSet('upd',updHtml());updBar();
  try{
   const r=await P.install({url:f.url});
   S.upd.msg=r&&r.status==='need_permission'?tr('Permissão necessária: ative “Permitir desta fonte” para o app, volte e toque em “Atualizar agora” de novo.'):tr('O instalador do Android foi aberto. Confirme a instalação.');
- }catch(e){S.upd.ierr=tr('Falha ao atualizar: {0}',String((e&&e.message)||e))}
+ }catch(e){S.upd.ierr=updNativeErr(e)}
  S.upd.prog=null;ovSet('upd',updHtml());
 }
 function updHtml(){
@@ -3465,7 +3478,7 @@ function updHtml(){
   const dt=f.date?new Date(f.date).toLocaleDateString(LOC):'—';
   const sz=f.size?(f.size/1048576).toLocaleString(LOC,{maximumFractionDigits:1})+' MB':'—';
   let act;
-  if(p){const pc=p.total?Math.min(100,Math.round(p.done*100/p.total)):0;act=`<div class="updbar"><i id="updfill" style="width:${pc}%"></i></div><div class="hint" id="updtxt">${p.total?tr('Baixando… {0}%',pc):tr('Baixando…')}</div>`}
+  if(p){const pc=p.total?Math.min(100,Math.round(p.done*100/p.total)):100;act=`<div class="updbar"><i id="updfill" style="width:${pc}%;${p.total?'':'opacity:.45'}"></i></div><div class="hint" id="updtxt">${updProgTxt(p)}</div>`}
   else act=(ign?`<div class="hint">${tr('Versão {0} ignorada.',esc(f.name))}</div>`:'')+`<div class="row" style="margin-top:12px"><button class="btn primary" data-a="updgo">${tr('Atualizar agora')}</button>${ign?`<button class="btn" data-a="updunign">${tr('Voltar a avisar')}</button>`:`<button class="btn" data-a="updlater">${tr('Agora não')}</button><button class="btn" data-a="updign">${tr('Ignorar esta versão')}</button>`}</div>`;
   nv=`<section class="card opt"><h3>${tr('Nova versão {0}',esc(f.name))}</h3>
   <div class="kv"><span>${tr('Publicada em')}</span><b>${esc(dt)}</b></div><div class="kv"><span>${tr('Tamanho')}</span><b>${esc(sz)}</b></div>
@@ -3488,6 +3501,7 @@ function updBoot(){
  const P=PL('AppUpdate');
  if(NATIVE&&P){
   try{P.addListener('updateProgress',e=>{if(!S.upd.prog)return;S.upd.prog={done:+e.done||0,total:+e.total||S.upd.prog.total};updBar()})}catch(e){}
+  P.updateCleanup().catch(()=>{});
   P.info().then(r=>{S.upd.cur={code:+r.versionCode,name:String(r.versionName)};updRefresh()}).catch(()=>{});
  }
  updAutoTick('boot');

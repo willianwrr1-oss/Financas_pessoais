@@ -277,11 +277,13 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Atualização dentro do app: baixa o APK da Release do GitHub e abre o instalador do Android. */
 @CapacitorPlugin(name = "AppUpdate")
 public class UpdatePlugin extends Plugin {
     private static final int MIN_SIZE = 500000;
+    private static final AtomicBoolean BUSY = new AtomicBoolean(false);
 
     @PluginMethod
     public void info(PluginCall call) {
@@ -319,7 +321,34 @@ public class UpdatePlugin extends Plugin {
             call.resolve(r);
             return;
         }
+        if (!BUSY.compareAndSet(false, true)) {
+            call.reject("busy");
+            return;
+        }
         new Thread(() -> download(call, url)).start();
+    }
+
+    /** Apaga o APK baixado (cache/update). Chamado quando o app abre; o Android não deixa apagar durante a instalação. */
+    @PluginMethod
+    public void updateCleanup(PluginCall call) {
+        JSObject r = new JSObject();
+        if (BUSY.get()) {
+            r.put("status", "busy");
+            call.resolve(r);
+            return;
+        }
+        int n = 0;
+        File[] files = new File(getContext().getCacheDir(), "update").listFiles();
+        if (files != null) {
+            for (File f : files) {
+                if (f.delete()) {
+                    n++;
+                }
+            }
+        }
+        r.put("status", "ok");
+        r.put("deleted", n);
+        call.resolve(r);
     }
 
     private void download(PluginCall call, String url) {
@@ -383,7 +412,7 @@ public class UpdatePlugin extends Plugin {
                     os.write(buf, 0, n);
                     done += n;
                     long now = System.currentTimeMillis();
-                    if (now - lastEmit > 200) {
+                    if (now - lastEmit > 250) {
                         lastEmit = now;
                         emit(done, total);
                     }
@@ -425,6 +454,7 @@ public class UpdatePlugin extends Plugin {
             if (conn != null) {
                 conn.disconnect();
             }
+            BUSY.set(false);
         }
     }
 

@@ -7,7 +7,7 @@ RUN = os.environ.get('RUN', '1')
 # versão: o workflow lê APP_VERSION do index.html (VNAME) e calcula um versionCode que sempre cresce (VCODE)
 VNAME = os.environ.get('VNAME') or ('1.5.' + RUN)
 VCODE = os.environ.get('VCODE') or RUN
-COR = '#820AD1'
+COR = '#7716C0'
 
 # 1) permissão de alarme exato (concedida na instalação no Android 13+)
 p = 'android/app/src/main/AndroidManifest.xml'

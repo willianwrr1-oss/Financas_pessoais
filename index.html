@@ -195,11 +195,11 @@ table.tb{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%
 #splash.out{opacity:0;pointer-events:none}
 #splash .sp-ring{position:absolute;inset:0;width:100%;height:100%}
 #splash .sp-box{position:relative;width:200px;height:200px;display:grid;place-items:center}
-#splash .sp-tile{width:136px;height:136px;border-radius:32px;background:linear-gradient(145deg,#9A22E8,#5B0A99);box-shadow:0 10px 26px rgba(0,0,0,.35);display:grid;place-items:center;animation:spTile .7s cubic-bezier(.2,1.4,.4,1) both}
-#splash .sp-n{stroke-dasharray:230;animation:spDraw 1.1s .35s ease-in-out both}
-#splash .sp-a{stroke-dasharray:60;animation:spArrow .45s 1.35s ease-in-out both}
-#splash .sp-r{transform-origin:center;animation:spPulse 1s 1.3s ease-out both}
-#splash .sp-name{font-size:30px;font-weight:800;color:#fff;letter-spacing:.2px;animation:spRise .5s 1.45s ease-out both}
+#splash .sp-tile{width:136px;height:136px;border-radius:32px;background:linear-gradient(145deg,#9A22E8,#5B0A99);box-shadow:0 10px 26px rgba(0,0,0,.35);display:grid;place-items:center;animation:spTile .9s cubic-bezier(.2,1.4,.4,1) both}
+#splash .sp-n{stroke-dasharray:230;animation:spDraw 1.8s .5s ease-in-out both}
+#splash .sp-a{stroke-dasharray:60;animation:spArrow .7s 2.3s ease-in-out both}
+#splash .sp-r{transform-origin:center;animation:spPulse 1.6s 2.2s ease-out both}
+#splash .sp-name{font-size:30px;font-weight:800;color:#fff;letter-spacing:.2px;animation:spRise .7s 2.5s ease-out both}
 @keyframes spTile{from{transform:scale(.4);opacity:0}to{transform:scale(1);opacity:1}}
 @keyframes spDraw{from{stroke-dashoffset:230}to{stroke-dashoffset:0}}
 @keyframes spArrow{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}
@@ -274,7 +274,7 @@ table.tb{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%
 <div id="splash" role="presentation" aria-hidden="true"><div class="sp-box"><svg class="sp-ring sp-r" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="none" stroke="#FAC775" stroke-width="1.6"/></svg><div class="sp-tile"><svg width="136" height="136" viewBox="0 0 100 100"><path class="sp-n" d="M28 74V28L72 72V30" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path class="sp-a" d="M60 41L72 29L84 41" fill="none" stroke="#FAC775" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div><div class="sp-name">Next Finanças</div></div>
 <script>(function(){var el=document.getElementById('splash'),done=false;function bye(){if(done)return;done=true;el.classList.add('out');setTimeout(function(){if(el.parentNode)el.parentNode.removeChild(el)},450)}
 var reduce=false;try{reduce=window.matchMedia('(prefers-reduced-motion:reduce)').matches}catch(e){}
-setTimeout(bye,reduce?900:2600);el.addEventListener('click',bye)})();</script>
+setTimeout(bye,reduce?900:4600);el.addEventListener('click',bye)})();</script>
 <div id="app"><main id="view"></main></div>
 <nav id="nav" aria-label="Menu principal"></nav>
 <div id="dlg"></div>
@@ -2793,7 +2793,7 @@ function buildFmt(){const g={useGrouping:'always'};BRL=new Intl.NumberFormat(LOC
 buildFmt();
 const BUILD_DATE='2026-12-21';
 /* histórico de versões: o primeiro item é a versão atual (o workflow lê esta linha para nomear a Release) */
-const APP_HISTORY=[{"v": "2.6", "d": "2026-12-21", "n": ["Novo nome: Next Finanças.", "Novo ícone (N com seta) e abertura animada ao abrir o app; toque na tela para pular."]}, {"v": "2.5", "d": "2026-12-21", "n": ["A faixa de cima (barra de status) e a de baixo passam a ter a cor do app, conforme o tema escolhido em Cores do aplicativo, e os ícones do Android ficam legíveis."]}, {"v": "2.4", "d": "2026-12-21", "n": ["O app não fica mais por baixo das barras do Android (status, navegação e barra de tarefas do tablet) e acompanha o teclado."]}, {"v": "2.3", "d": "2026-12-21", "n": ["Layout para tablet: menu lateral, tela em duas colunas e janelas centralizadas. No celular nada muda."]}, {"v": "2.2", "d": "2026-12-21", "n": ["Update em segundo plano: o APK baixado é apagado sozinho na próxima vez que o app abrir.", "A barra de progresso mostra o tamanho baixado quando o total não é conhecido.", "Mensagem clara quando o app instalado é antigo e ainda não tem a atualização dentro do app.", "Impede dois downloads de atualização ao mesmo tempo."]}, {"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
+const APP_HISTORY=[{"v": "2.7", "d": "2026-12-21", "n": ["A abertura animada ficou 2 segundos mais longa (cerca de 4,6 s no total); um toque na tela ainda pula."]}, {"v": "2.6", "d": "2026-12-21", "n": ["Novo nome: Next Finanças.", "Novo ícone (N com seta) e abertura animada ao abrir o app; toque na tela para pular."]}, {"v": "2.5", "d": "2026-12-21", "n": ["A faixa de cima (barra de status) e a de baixo passam a ter a cor do app, conforme o tema escolhido em Cores do aplicativo, e os ícones do Android ficam legíveis."]}, {"v": "2.4", "d": "2026-12-21", "n": ["O app não fica mais por baixo das barras do Android (status, navegação e barra de tarefas do tablet) e acompanha o teclado."]}, {"v": "2.3", "d": "2026-12-21", "n": ["Layout para tablet: menu lateral, tela em duas colunas e janelas centralizadas. No celular nada muda."]}, {"v": "2.2", "d": "2026-12-21", "n": ["Update em segundo plano: o APK baixado é apagado sozinho na próxima vez que o app abrir.", "A barra de progresso mostra o tamanho baixado quando o total não é conhecido.", "Mensagem clara quando o app instalado é antigo e ainda não tem a atualização dentro do app.", "Impede dois downloads de atualização ao mesmo tempo."]}, {"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
 const APP_VERSION=APP_HISTORY[0].v;
 const fmt=c=>BRL.format(c/100);
 const fmtN=c=>NUM2.format(c/100);

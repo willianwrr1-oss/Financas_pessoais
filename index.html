@@ -189,6 +189,45 @@ table.tb{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%
 #bkbar{position:fixed;top:calc(6px + env(safe-area-inset-top,0px));left:10px;right:10px;z-index:35;max-width:620px;margin:0 auto}
 #bkbar .pill{margin:0;box-shadow:0 8px 24px rgba(0,0,0,.25);color:#3b0764}
 
+/* ===== tablet (>=768px): só aparece em telas largas; o celular não usa nada daqui ===== */
+.hcol,.hcol2{display:contents}
+@media (min-width:768px){
+ :root{--rail:92px}
+ #app{max-width:none;margin:0 0 0 var(--rail)}
+ #nav{top:0;right:auto;bottom:auto;width:var(--rail);height:100%;border-top:0;border-right:1px solid var(--line);justify-content:flex-start;align-items:flex-start;padding:22px 8px;box-sizing:border-box;overflow-y:auto}
+ #nav .in{flex-direction:column;max-width:none;gap:6px}
+ #nav button{flex:none;padding:12px 4px;border-radius:14px}
+ #nav button.on{background:var(--chip)}
+ #nav .nic .nbadge{right:-12px}
+ .hd,.scr-h{padding-left:max(32px,calc((100% - 1000px)/2 + 32px));padding-right:max(32px,calc((100% - 1000px)/2 + 32px))}
+ .ovl .scr-h{padding-left:calc(50% - 306px);padding-right:calc(50% - 306px)}
+ .body{max-width:1000px;margin-left:auto;margin-right:auto;padding:0 32px}
+ .body.cols{column-count:2;column-gap:20px}
+ .body.cols>*{break-inside:avoid}
+ .ovl .body{padding:0 14px}
+ .home2 .hcol,.home2 .hcol2{display:block}
+ .ovl.sheetbg{align-items:center;padding:24px;box-sizing:border-box}
+ .sheet{max-width:560px;max-height:88vh;border-radius:26px}
+ .dlg .box{max-width:460px}
+ #toast{left:calc(50% + var(--rail)/2);bottom:28px;max-width:60vw}
+ .fab{right:28px;bottom:28px}
+ #bkbar{left:calc(var(--rail) + 10px)}
+ .endpad{height:80px}
+}
+@media (min-width:1100px){
+ :root{--rail:208px}
+ #nav{padding:26px 14px}
+ #nav button{flex-direction:row;justify-content:flex-start;gap:12px;padding:12px 14px;font-size:15px}
+ #nav button svg{width:22px;height:22px}
+ .home2{display:grid;grid-template-columns:minmax(320px,390px) minmax(0,1fr);column-gap:22px;align-items:start}
+ .body.cols{column-count:2}
+ .home2 .hcol2{margin-top:66px}
+}
+@media (min-width:768px) and (max-width:1099px){
+ .body{max-width:760px}
+ .hd,.scr-h{padding-left:max(32px,calc((100% - 760px)/2 + 32px));padding-right:max(32px,calc((100% - 760px)/2 + 32px))}
+}
+
 .swatch{display:flex;align-items:center;gap:9px;padding:8px 15px 8px 8px;border-radius:99px;border:2px solid var(--line);background:var(--card);font-weight:700}
 .swatch i{width:28px;height:28px;border-radius:50%;display:block}
 .swatch.on{border-color:var(--p);box-shadow:0 0 0 3px rgba(var(--prgb),.18)}
@@ -2733,7 +2772,7 @@ function buildFmt(){const g={useGrouping:'always'};BRL=new Intl.NumberFormat(LOC
 buildFmt();
 const BUILD_DATE='2026-12-21';
 /* histórico de versões: o primeiro item é a versão atual (o workflow lê esta linha para nomear a Release) */
-const APP_HISTORY=[{"v": "2.2", "d": "2026-12-21", "n": ["Update em segundo plano: o APK baixado é apagado sozinho na próxima vez que o app abrir.", "A barra de progresso mostra o tamanho baixado quando o total não é conhecido.", "Mensagem clara quando o app instalado é antigo e ainda não tem a atualização dentro do app.", "Impede dois downloads de atualização ao mesmo tempo."]}, {"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
+const APP_HISTORY=[{"v": "2.3", "d": "2026-12-21", "n": ["Layout para tablet: menu lateral, tela em duas colunas e janelas centralizadas. No celular nada muda."]}, {"v": "2.2", "d": "2026-12-21", "n": ["Update em segundo plano: o APK baixado é apagado sozinho na próxima vez que o app abrir.", "A barra de progresso mostra o tamanho baixado quando o total não é conhecido.", "Mensagem clara quando o app instalado é antigo e ainda não tem a atualização dentro do app.", "Impede dois downloads de atualização ao mesmo tempo."]}, {"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
 const APP_VERSION=APP_HISTORY[0].v;
 const fmt=c=>BRL.format(c/100);
 const fmtN=c=>NUM2.format(c/100);
@@ -3108,7 +3147,7 @@ function dueBanner(){
 function vHome(){
  const ym=S.ym,st=stats(txMonth(ym)),cr=carry(ym),saldo=cr+st.net,fut=cardAfter(ym),nf=nFilters(),shown=0;
  return `<div class="hd"><div class="hrow"><div class="brand">${tr('Finanças Pessoais')}</div><div class="hsub" id="today">${todayLong()}</div></div>${monthNav()}${dueBanner()}</div>
-<div class="body pull">
+<div class="body pull home2"><div class="hcol">
 <section class="card"><h2>${tr('Resumo das finanças')}</h2><div class="grid2">
  <div><div class="k">${tr('Receita do mês')}</div><div class="v pos">${fmt(st.rec)}</div></div>
  <div><div class="k">${tr('Sobra do mês anterior')}</div><div class="v ${cr<0?'neg':''}">${fmt(cr)}</div></div>
@@ -3118,9 +3157,9 @@ function vHome(){
 <button class="card cardbtn" data-a="cardopen" aria-label="${tr('Abrir fatura do cartão')}"><div><div class="k">${tr('Fatura do cartão de crédito')}</div><div class="v">${fmt(st.card)}</div><div class="k" style="margin-top:4px">${tr('Resta nas próximas faturas:')} <b>${fmt(fut)}</b></div></div><span class="chev">›</span></button>
 <section class="card balance"><div class="k">${tr('Saldo atual')}</div><div class="v">${fmt(saldo)}</div><div class="sub">${tr('Sobra anterior + receitas − despesas − poupança do mês')}</div></section>
 <button class="btn primary big" data-a="new">${tr('＋ Novo lançamento')}</button>
-<div class="sech"><h2>${tr('Lançamentos')}</h2><button class="fbtn" data-a="filter" aria-label="${tr('Filtrar lançamentos')}">⚲ Filtrar${nf?`<span class="badge">${nf}</span>`:''}</button></div>
+</div><div class="hcol2"><div class="sech"><h2>${tr('Lançamentos')}</h2><button class="fbtn" data-a="filter" aria-label="${tr('Filtrar lançamentos')}">⚲ Filtrar${nf?`<span class="badge">${nf}</span>`:''}</button></div>
 <div id="lst">${listHtml()}</div>
-<div class="endpad"></div></div>`;
+<div class="endpad"></div></div></div>`;
 }
 function filterHtml(){
  const f=S.f,ch=(k,v,l)=>`<button class="chp ${f[k]===v?'on':''}" data-a="fset" data-k="${k}" data-v="${v}">${tr(l)}</button>`;
@@ -3246,7 +3285,7 @@ function vSav(){
  const real=sim.series.map((s,i)=>s.actual?s.bal:null),proj=sim.series.map((s,i)=>i>=Math.max(lastAct,0)&&hasFuture?s.bal:null);
  const sc=[['Conservador (metade)',.5],['Base (média)',1],['Otimista (+25%)',1.25]].map(([n,k])=>[tr(n),simulate(y,rate,Math.round((S.simDep||0)*k)).end]);
  return `<div class="scr-h" style="padding-bottom:62px"><div class="top" style="margin-bottom:12px"><h2 style="font-size:22px">${tr('Poupança')}</h2></div>${yearNav()}</div>
-<div class="body pull">
+<div class="body pull cols">
 <section class="card"><div class="grid2"><div><div class="k">${tr('Saldo acumulado em {0}',y)}</div><div class="v sav">${fmt(sy.end)}</div></div><div><div class="k">${tr('Saldo inicial (anos anteriores)')}</div><div class="v">${fmt(sy.opening)}</div></div><div><div class="k">${tr('Depositado em {0}',y)}</div><div class="v sm pos">${fmt(dep)}</div></div><div><div class="k">${tr('Resgatado em {0}',y)}</div><div class="v sm neg">${fmt(res)}</div></div><div><div class="k">${tr('Juros em {0}',y)}</div><div class="v sm pos">${fmt(sy.juros)}</div></div></div></section>
 <section class="card"><h2>${tr('Juros de {0}',y)}</h2><div class="fld" style="margin:0"><label for="j_v">${tr('Juros recebidos no ano (R$)')}</label><input id="j_v" class="inp vsize" data-f="juros" data-mask="money" inputmode="numeric" placeholder="0,00" value="${sy.juros?fmtN(sy.juros):''}"></div><div class="hint">${tr('O valor fica salvo e é somado ao saldo acumulado. Quando os juros mudarem, digite o novo valor aqui.')}${sy.priorJ>0?' '+tr('Os juros de anos anteriores ({0}) já estão no saldo inicial.',fmt(sy.priorJ)):''}</div></section>
 <div class="sech"><h2>${tr('Depósitos por banco e mês')}</h2></div>${table}
@@ -3275,7 +3314,7 @@ function vFix(){
   const al=b.alert?tr('Alerta {0}, {1}',b.before?(b.before>1?tr('{0} dias antes',b.before):tr('1 dia antes')):tr('no dia'),b.time):tr('Sem alerta');
   return `<div class="fx"><button class="chk ${p?'on':''}" data-a="fxpaid" data-id="${b.id}" aria-label="${p?tr('Desmarcar pagamento'):tr('Marcar como paga')}">${p?'✓':''}</button><button class="m" data-a="fxedit" data-id="${b.id}"><div class="t">${esc(b.desc)}${p?'<span class="tag g">'+tr('Paga')+'</span>':late?'<span class="tag r">'+tr('Em atraso')+'</span>':''}</div><div class="s">${tr('Vence {0}',fmtDate(due))} · ${b.months===1?tr('só este mês'):b.months>1?tr('mês {0} de {1}',(+ym.slice(0,4)-+b.start.slice(0,4))*12+(+ym.slice(5,7)-+b.start.slice(5,7))+1,b.months):tr('todo mês')} · ${al}</div></button><div class="a ${p?'pos':''}" style="font-weight:800;white-space:nowrap">${fmt(b.v)}</div></div>`}).join('');
  return `<div class="scr-h"><div class="top" style="margin-bottom:12px"><h2 style="font-size:22px">${tr('Contas fixas')}</h2></div>${monthNav()}</div>
-<div class="body pull">
+<div class="body pull cols">
 <section class="card"><div class="grid2"><div><div class="k">${tr('Total das contas fixas')}</div><div class="v">${fmt(total)}</div></div><div><div class="k">${tr('Já pago')}</div><div class="v pos">${fmt(paid)}</div></div></div>
 <div class="k" style="margin-top:12px">${tr('Resta pagar')}</div><div class="v neg">${fmt(rest)}</div><div class="prog"><i style="width:${total?Math.round(paid/total*100):0}%"></i></div></section>
 <button class="btn primary big" data-a="fxnew">${tr('＋ Nova conta fixa')}</button>
@@ -3342,7 +3381,7 @@ function vInd(){
  const goalMsg=I.limit?(I.over>0?`<b class="neg">${fmt(I.over)} ${tr('acima')}</b> ${tr('da meta de {0}% da renda (limite {1}).',I.goal,fmt(I.limit))}`:`<b class="pos">${tr('Dentro da meta:')}</b> ${tr('folga de {0} sobre o limite de {1} ({2}% da renda).',fmt(-I.over),fmt(I.limit),I.goal)}`):tr('Cadastre uma receita no mês para calcular a meta.');
  const tips=I.tips.length?I.tips.map(t=>`<div class="tip"><span class="e">${t.ico}</span><div><b>${esc(t.name)} · ${tr('economizar até {0}',fmt(t.cut))}</b><span>${esc(tr(t.why))} ${esc(tr(t.text))}</span></div></div>`).join(''):`<div class="hint" style="color:inherit">${I.spend?tr('Nenhum gasto ajustável se destacou este mês. Bom sinal.'):tr('Registre despesas do mês para receber sugestões.')}</div>`;
  return `<div class="scr-h"><div class="top" style="margin-bottom:12px"><h2 style="font-size:22px">${tr('Indicadores')}</h2></div>${monthNav()}</div>
-<div class="body pull">
+<div class="body pull cols">
 <section class="card"><h2>${tr('Top 5 gastos do mês')}</h2>${I.spend?`<div style="display:flex;justify-content:center">${donutSvg(items,I.spend,MES[+S.ym.slice(5,7)-1])}</div><div style="margin-top:8px">${items.map(it=>`<div class="leg-row"><i style="background:${it.c}"></i><span class="n">${it.ico} ${esc(it.n)}</span><b>${fmt(it.v)}</b><span class="mut" style="width:44px;text-align:right">${Math.round(it.v/I.spend*100)}%</span></div>`).join('')}</div>`:'<div class="empty">'+tr('Sem despesas em {0}.',ymLabel(S.ym))+'</div>'}</section>
 ${alertBox('m',I.pct,I.spend,I.pSpend,cl,pl,tr('nos gastos do mês em relação a {0}',pl))}
 ${alertBox('d',I.dpct,I.cur,I.pcur,tr('{0} (até dia {1})',cl,I.day),tr('{0} (até dia {1})',pl,I.day),tr('nos gastos até o dia {0} em relação a {1}',I.day,pl))}
@@ -3362,7 +3401,7 @@ function vOpt(){
  const nxt=bk.every&&bk.lastSnap?fmtTs(bk.lastSnap+bk.every*3600e3):bk.every?tr('na próxima abertura'):'—';
  const snaps=(S.snaps||[]);
  return `<div class="scr-h" style="padding-bottom:62px"><div class="top" style="margin-bottom:0"><h2 style="font-size:22px">${tr('Opções')}</h2></div></div>
-<div class="body pull">
+<div class="body pull cols">
 <section class="card opt"><h3>${tr('Backup automático do banco de dados')}</h3><p>${tr('As cópias são feitas enquanto o app está aberto (o navegador não deixa apps web rodarem em segundo plano).')}</p>
  <div class="fld" style="margin-top:0"><label for="b_e">${tr('Frequência')}</label><select id="b_e" class="inp" data-f="bkEvery"><option value="0" ${!bk.every?'selected':''}>${tr('Desligado')}</option><option value="6" ${bk.every===6?'selected':''}>${tr('A cada 6 horas')}</option><option value="12" ${bk.every===12?'selected':''}>${tr('A cada 12 horas')}</option></select></div>
  <div class="fld"><label for="b_d">${tr('Onde salvar')}</label><select id="b_d" class="inp" data-f="bkDest"><option value="internal" ${bk.dest==='internal'?'selected':''}>${tr('Neste aparelho (cópias internas do app)')}</option><option value="file" ${bk.dest==='file'?'selected':''}>${tr('Arquivo .json (Drive, Downloads, compartilhar)')}</option>${S.dirOK?`<option value="folder" ${bk.dest==='folder'?'selected':''}>${tr('Pasta que eu escolher')}</option>`:''}</select></div>

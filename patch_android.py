@@ -28,6 +28,14 @@ if 'UpdateFileProvider' not in s:
             '        </provider>\n    </application>')
     assert s.count('</application>') == 1, 'manifest sem </application>'
     s = s.replace('</application>', prov)
+# login Google (armazenamento online): o navegador volta para com.willian.meubolso:/oauth2redirect
+if 'android:scheme="com.willian.meubolso"' not in s:
+    flt = ('<intent-filter>\n                <action android:name="android.intent.action.VIEW" />\n'
+           '                <category android:name="android.intent.category.DEFAULT" />\n'
+           '                <category android:name="android.intent.category.BROWSABLE" />\n'
+           '                <data android:scheme="com.willian.meubolso" />\n            </intent-filter>\n        </activity>')
+    assert s.count('</activity>') == 1, 'manifest com mais de uma activity'
+    s = s.replace('</activity>', flt)
 open(p, 'w', encoding='utf-8').write(s)
 os.makedirs(RES + '/xml', exist_ok=True)
 open(RES + '/xml/fin_update_paths.xml', 'w', encoding='utf-8').write(
@@ -466,6 +474,193 @@ public class UpdatePlugin extends Plugin {
     }
 }
 '''
+DRIVE_PLUGIN = '''package com.willian.meubolso;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.util.Base64;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import org.json.JSONObject;
+
+/** Login Google (OAuth 2.0 + PKCE) pelo navegador do aparelho; guarda o refresh token só neste app. */
+@CapacitorPlugin(name = "DriveAuth")
+public class DriveAuthPlugin extends Plugin {
+    static final String REDIR = "com.willian.meubolso:/oauth2redirect";
+    static final String SCOPE = "https://www.googleapis.com/auth/drive.file";
+    static DriveAuthPlugin inst;
+
+    @Override
+    public void load() { inst = this; }
+
+    static SharedPreferences sp(Context c) { return c.getSharedPreferences("drive_auth", Context.MODE_PRIVATE); }
+
+    private static String enc(String s) {
+        try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return s; }
+    }
+
+    private static String b64u(byte[] b) {
+        return Base64.encodeToString(b, Base64.URL_SAFE | Base64.NO_PADDING | Base64.NO_WRAP);
+    }
+
+    /** POST de formulário; devolve o JSON (mesmo em erro 4xx) ou lança IOException se não houver rede. */
+    private static JSONObject post(String body) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL("https://oauth2.googleapis.com/token").openConnection();
+        h.setConnectTimeout(15000);
+        h.setReadTimeout(20000);
+        h.setRequestMethod("POST");
+        h.setDoOutput(true);
+        h.setRequestProperty("Content-Type", "application/x-www-form-urlencoded");
+        try (OutputStream o = h.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
+        int code = h.getResponseCode();
+        InputStream in = code >= 400 ? h.getErrorStream() : h.getInputStream();
+        StringBuilder sb = new StringBuilder();
+        if (in != null) {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) > 0) sb.append(new String(buf, 0, n, "UTF-8"));
+        }
+        JSONObject j;
+        try { j = new JSONObject(sb.toString()); } catch (Exception e) { j = new JSONObject(); }
+        j.put("_http", code);
+        return j;
+    }
+
+    @PluginMethod
+    public void login(PluginCall call) {
+        String cid = call.getString("clientId");
+        if (cid == null || cid.trim().isEmpty()) { call.reject("clientId"); return; }
+        try {
+            byte[] r = new byte[48];
+            new SecureRandom().nextBytes(r);
+            String ver = b64u(r);
+            String chal = b64u(MessageDigest.getInstance("SHA-256").digest(ver.getBytes("US-ASCII")));
+            byte[] s = new byte[16];
+            new SecureRandom().nextBytes(s);
+            String state = b64u(s);
+            sp(getContext()).edit().putString("cid", cid.trim()).putString("ver", ver).putString("state", state)
+                    .remove("err").apply();
+            String url = "https://accounts.google.com/o/oauth2/v2/auth?client_id=" + enc(cid.trim())
+                    + "&redirect_uri=" + enc(REDIR) + "&response_type=code&scope=" + enc(SCOPE)
+                    + "&code_challenge=" + chal + "&code_challenge_method=S256&state=" + state
+                    + "&access_type=offline&prompt=consent";
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** Chamado pela MainActivity quando o navegador volta para com.willian.meubolso:/oauth2redirect. */
+    static void handle(final Context c, final Uri u) {
+        if (u == null || !"com.willian.meubolso".equals(u.getScheme())) return;
+        final SharedPreferences p = sp(c);
+        final String state = u.getQueryParameter("state"), code = u.getQueryParameter("code"),
+                error = u.getQueryParameter("error");
+        if (state == null || !state.equals(p.getString("state", null))) return;
+        p.edit().remove("state").apply();
+        if (code == null) {
+            p.edit().putString("err", error == null ? "cancelado" : error).apply();
+            notifyAuth();
+            return;
+        }
+        new Thread(() -> {
+            try {
+                JSONObject j = post("grant_type=authorization_code&code=" + enc(code) + "&client_id="
+                        + enc(p.getString("cid", "")) + "&code_verifier=" + enc(p.getString("ver", ""))
+                        + "&redirect_uri=" + enc(REDIR));
+                if (j.has("access_token")) {
+                    SharedPreferences.Editor e = p.edit().remove("err").remove("ver");
+                    e.putString("at", j.getString("access_token"));
+                    e.putLong("exp", System.currentTimeMillis() + j.optLong("expires_in", 3000) * 1000L);
+                    if (j.has("refresh_token")) e.putString("rt", j.getString("refresh_token"));
+                    e.apply();
+                } else {
+                    p.edit().putString("err", j.optString("error", "http_" + j.optInt("_http"))).apply();
+                }
+            } catch (Exception ex) {
+                p.edit().putString("err", "rede").apply();
+            }
+            notifyAuth();
+        }).start();
+    }
+
+    static void notifyAuth() {
+        if (inst != null) inst.notifyListeners("driveAuth", new JSObject());
+    }
+
+    @PluginMethod
+    public void status(PluginCall call) {
+        SharedPreferences p = sp(getContext());
+        JSObject o = new JSObject();
+        o.put("login", p.getString("rt", null) != null);
+        o.put("err", p.getString("err", ""));
+        o.put("clientId", p.getString("cid", ""));
+        p.edit().remove("err").apply();
+        call.resolve(o);
+    }
+
+    /** Access token válido (renova com o refresh token quando preciso). */
+    @PluginMethod
+    public void token(final PluginCall call) {
+        final SharedPreferences p = sp(getContext());
+        new Thread(() -> {
+            JSObject o = new JSObject();
+            String rt = p.getString("rt", null);
+            if (rt == null) { o.put("login", false); call.resolve(o); return; }
+            String at = p.getString("at", null);
+            if (at != null && p.getLong("exp", 0) - 60000 > System.currentTimeMillis()) {
+                o.put("login", true);
+                o.put("token", at);
+                call.resolve(o);
+                return;
+            }
+            try {
+                JSONObject j = post("grant_type=refresh_token&refresh_token=" + enc(rt) + "&client_id="
+                        + enc(p.getString("cid", "")));
+                if (j.has("access_token")) {
+                    p.edit().putString("at", j.getString("access_token"))
+                            .putLong("exp", System.currentTimeMillis() + j.optLong("expires_in", 3000) * 1000L).apply();
+                    o.put("login", true);
+                    o.put("token", j.getString("access_token"));
+                } else if ("invalid_grant".equals(j.optString("error")) || "invalid_client".equals(j.optString("error"))
+                        || "unauthorized_client".equals(j.optString("error"))) {
+                    p.edit().remove("rt").remove("at").remove("exp").apply();
+                    o.put("login", false);
+                    o.put("expired", true);
+                } else {
+                    o.put("login", true);
+                    o.put("offline", true);
+                }
+            } catch (Exception e) {
+                o.put("login", true);
+                o.put("offline", true);
+            }
+            call.resolve(o);
+        }).start();
+    }
+
+    @PluginMethod
+    public void logout(PluginCall call) {
+        sp(getContext()).edit().remove("rt").remove("at").remove("exp").remove("err").apply();
+        call.resolve();
+    }
+}
+'''
 BARS_PLUGIN = '''package com.willian.meubolso;
 
 import android.graphics.Canvas;
@@ -548,6 +743,7 @@ public class BarsPlugin extends Plugin {
 '''
 open(pkg + '/UpdatePlugin.java', 'w', encoding='utf-8').write(UPDATE_PLUGIN)
 open(pkg + '/BarsPlugin.java', 'w', encoding='utf-8').write(BARS_PLUGIN)
+open(pkg + '/DriveAuthPlugin.java', 'w', encoding='utf-8').write(DRIVE_PLUGIN)
 open(pkg + '/UpdateFileProvider.java', 'w', encoding='utf-8').write('''package com.willian.meubolso;
 
 /** FileProvider próprio do update (o do Capacitor já usa outra authority). */
@@ -555,6 +751,7 @@ public class UpdateFileProvider extends androidx.core.content.FileProvider {}
 ''')
 open(pkg + '/MainActivity.java', 'w', encoding='utf-8').write('''package com.willian.meubolso;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import androidx.core.graphics.Insets;
@@ -568,6 +765,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(BackupFolderPlugin.class);
         registerPlugin(UpdatePlugin.class);
         registerPlugin(BarsPlugin.class);
+        registerPlugin(DriveAuthPlugin.class);
         super.onCreate(savedInstanceState);
         // O app não pode ficar por baixo das barras do sistema (status, navegação, barra de tarefas do tablet).
         // O Android 15+ força tela inteira; aqui o conteúdo recebe o recuo das barras e do teclado.
@@ -583,6 +781,13 @@ public class MainActivity extends BridgeActivity {
             return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.requestApplyInsets(root);
+        DriveAuthPlugin.handle(this, getIntent() == null ? null : getIntent().getData());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        DriveAuthPlugin.handle(this, intent == null ? null : intent.getData());
     }
 }
 ''')

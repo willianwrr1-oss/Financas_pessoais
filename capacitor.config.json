@@ -1,5 +1,10 @@
 {
   "appId": "com.willian.meubolso",
   "appName": "Next Finanças",
-  "webDir": "www"
+  "webDir": "www",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable"
+    }
+  }
 }

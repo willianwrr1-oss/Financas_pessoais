@@ -2743,7 +2743,8 @@ const I18N_ROWS=[
 ["Use uma senha com pelo menos 6 caracteres", "Use a password with at least 6 characters", "Usa una contraseña de al menos 6 caracteres"],
 ["Proteção por senha ativada", "Password protection on", "Protección con contraseña activada"],
 ["Proteção por senha removida", "Password protection removed", "Protección con contraseña quitada"],
-["Você saiu da conta Google", "You signed out of Google", "Cerraste la sesión de Google"]
+["Você saiu da conta Google", "You signed out of Google", "Cerraste la sesión de Google"],
+["Sincronizado", "Synced", "Sincronizado"]
 ];
 
 'use strict';
@@ -2843,7 +2844,7 @@ function buildFmt(){const g={useGrouping:'always'};BRL=new Intl.NumberFormat(LOC
 buildFmt();
 const BUILD_DATE='2026-12-22';
 /* histórico de versões: o primeiro item é a versão atual (o workflow lê esta linha para nomear a Release) */
-const APP_HISTORY=[{"v": "3.0", "d": "2026-12-22", "n": ["Novo: armazenamento online. Em Opções > Armazenamento do banco de dados, escolha entre interno (como antes) ou online no seu Google Drive.", "No modo online o app entra na sua conta Google pelo navegador, guarda o login e sincroniza sozinho. Sem rede, as alterações ficam pendentes e são enviadas quando o aparelho voltar à internet.", "Dá para usar o mesmo banco em dois aparelhos. Proteção por senha opcional."]}, {"v": "2.7", "d": "2026-12-21", "n": ["A abertura animada ficou 2 segundos mais longa (cerca de 4,6 s no total); um toque na tela ainda pula."]}, {"v": "2.6", "d": "2026-12-21", "n": ["Novo nome: Next Finanças.", "Novo ícone (N com seta) e abertura animada ao abrir o app; toque na tela para pular."]}, {"v": "2.5", "d": "2026-12-21", "n": ["A faixa de cima (barra de status) e a de baixo passam a ter a cor do app, conforme o tema escolhido em Cores do aplicativo, e os ícones do Android ficam legíveis."]}, {"v": "2.4", "d": "2026-12-21", "n": ["O app não fica mais por baixo das barras do Android (status, navegação e barra de tarefas do tablet) e acompanha o teclado."]}, {"v": "2.3", "d": "2026-12-21", "n": ["Layout para tablet: menu lateral, tela em duas colunas e janelas centralizadas. No celular nada muda."]}, {"v": "2.2", "d": "2026-12-21", "n": ["Update em segundo plano: o APK baixado é apagado sozinho na próxima vez que o app abrir.", "A barra de progresso mostra o tamanho baixado quando o total não é conhecido.", "Mensagem clara quando o app instalado é antigo e ainda não tem a atualização dentro do app.", "Impede dois downloads de atualização ao mesmo tempo."]}, {"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
+const APP_HISTORY=[{"v": "3.1", "d": "2026-12-22", "n": ["Sincronização quase imediata: o que você salva é enviado na hora e aparece no outro aparelho em poucos segundos, com o app aberto."]}, {"v": "3.0.1", "d": "2026-12-22", "n": ["Correção no armazenamento online: uma alteração feita durante um envio agora também sobe.", "Correção: \"Mesclar os dois\" mantém as categorias e ajustes dos dois aparelhos."]}, {"v": "3.0", "d": "2026-12-22", "n": ["Novo: armazenamento online. Em Opções > Armazenamento do banco de dados, escolha entre interno (como antes) ou online no seu Google Drive.", "No modo online o app entra na sua conta Google pelo navegador, guarda o login e sincroniza sozinho. Sem rede, as alterações ficam pendentes e são enviadas quando o aparelho voltar à internet.", "Dá para usar o mesmo banco em dois aparelhos. Proteção por senha opcional."]}, {"v": "2.7", "d": "2026-12-21", "n": ["A abertura animada ficou 2 segundos mais longa (cerca de 4,6 s no total); um toque na tela ainda pula."]}, {"v": "2.6", "d": "2026-12-21", "n": ["Novo nome: Next Finanças.", "Novo ícone (N com seta) e abertura animada ao abrir o app; toque na tela para pular."]}, {"v": "2.5", "d": "2026-12-21", "n": ["A faixa de cima (barra de status) e a de baixo passam a ter a cor do app, conforme o tema escolhido em Cores do aplicativo, e os ícones do Android ficam legíveis."]}, {"v": "2.4", "d": "2026-12-21", "n": ["O app não fica mais por baixo das barras do Android (status, navegação e barra de tarefas do tablet) e acompanha o teclado."]}, {"v": "2.3", "d": "2026-12-21", "n": ["Layout para tablet: menu lateral, tela em duas colunas e janelas centralizadas. No celular nada muda."]}, {"v": "2.2", "d": "2026-12-21", "n": ["Update em segundo plano: o APK baixado é apagado sozinho na próxima vez que o app abrir.", "A barra de progresso mostra o tamanho baixado quando o total não é conhecido.", "Mensagem clara quando o app instalado é antigo e ainda não tem a atualização dentro do app.", "Impede dois downloads de atualização ao mesmo tempo."]}, {"v": "2.1", "d": "2026-12-20", "n": ["Novo: botão Update em Opções, que busca versões novas nas Releases do GitHub e atualiza o app por cima, dentro dele.", "Selo verde pulsante no ícone de Opções quando houver versão nova.", "Busca automática opcional: ao abrir o app, uma vez por dia ou uma vez por semana, no horário escolhido."]}];
 const APP_VERSION=APP_HISTORY[0].v;
 const fmt=c=>BRL.format(c/100);
 const fmtN=c=>NUM2.format(c/100);
@@ -4048,7 +4049,7 @@ const ACT={
  clmode(el){const on=el.dataset.v==='on';if(on&&!CLOK()){toast('Disponível só no aplicativo instalado');return}
   S.cl.on=on;clSave();ovSet('cloud',cloudHtml());render();if(on&&S.cl.login)clStart()},
  clin(){clLogin()},
- clsync(){S.cl.asked=0;clSync()},
+ async clsync(){S.cl.asked=0;await clSync();if(!S.cl.err&&!S.cl.pend)toast('Sincronizado')},
  async clout(){try{await CLAUTH().logout()}catch(e){}S.cl.login=false;S.cl.err='';await clSave();clRefresh();toast('Você saiu da conta Google')},
  clencon(){clSetEnc(true)},
  clencoff(){clSetEnc(false)},
@@ -4185,6 +4186,17 @@ function clMerge(rm){
  if(cl.cfgU>(+rm.cfgU||0))up=true;
  return{changed,up};
 }
+/* primeira ligação com "Mesclar": une categorias e ajustes dos dois lados (em conflito, vale a nuvem) */
+function clJoinCfg(c){
+ if(!c||typeof c!=='object')return;
+ const cats=Array.isArray(c.cats)?c.cats:[],have=new Set(cats.map(x=>x.id));
+ D.cfg.cats=cats.concat((D.cfg.cats||[]).filter(x=>!have.has(x.id)));
+ const rem=new Set(Array.isArray(c.removed)?c.removed:[]);
+ D.cfg.removed=(D.cfg.removed||[]).filter(x=>rem.has(x));
+ for(const k of ['names','emojis','interest','goals'])D.cfg[k]={...(D.cfg[k]||{}),...((c[k]&&typeof c[k]==='object')?c[k]:{})};
+ if(Number.isFinite(c.goal))D.cfg.goal=c.goal;if(c.yield!=null&&Number.isFinite(+c.yield))D.cfg.yield=+c.yield;
+ S.cl.cfgU=Date.now();S.cl.cfgH=JSON.stringify(clCfg());
+}
 /* ---- criptografia opcional (senha do usuário; AES-GCM) ---- */
 const b64=u8=>{let s='';u8.forEach(c=>s+=String.fromCharCode(c));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -4280,28 +4292,37 @@ async function clSync(mode){
  const cl=S.cl;
  if(!cl||!cl.on||S.clBusy||!CLOK())return;
  if(!cl.login&&!mode){return}
- S.clBusy=true;let again=false;const sig0=clSig();
+ if(!mode&&!cl.setup){ /* primeira ligação: nada é sincronizado antes da escolha do usuário */
+  if(S.clFirst)return clSync('first');
+  if(!dlgOpen&&Date.now()-(S.clStartAt||0)>30000)return clStart();
+  return;
+ }
+ S.clBusy=true;let again=false,seq=S.clSeq||0;const sig0=clSig();
  try{
   clTrack();
   if(typeof navigator.onLine==='boolean'&&!navigator.onLine)throw clErr('rede');
   const tok=await clToken();
+  if(!mode&&cl.setup&&cl.fid&&cl.ver&&!cl.pend&&!cl.force){ /* consulta leve: só baixa se o arquivo mudou */
+   const m=await clApi(tok,'/drive/v3/files/'+cl.fid+'?fields=version,trashed');
+   if(m.ok){const j=await m.json();if(!j.trashed&&j.version===cl.ver){cl.err='';return}}
+  }
   let id=await clEnsure(tok,false);
   let rm=null,ver='';
   if(id){
-   if(!mode&&cl.setup&&cl.ver&&!cl.pend){ /* consulta barata: só baixa se mudou */
-    const m=await clApi(tok,'/drive/v3/files/'+id+'?fields=version');
-    if(m.ok&&(await m.json()).version===cl.ver){cl.last=Date.now();cl.err='';return}
-   }
    const g=await clGet(tok,id);ver=g.ver;rm=await clUnpack(g.txt);
   }
+  let joined=false;
   if(mode==='first'&&rm&&S.clFirst){ /* escolha feita pelo usuário */
    const ch=S.clFirst;S.clFirst=null;
-   if(ch==='cloud'){D.tx=[];D.fixed=[];cl.base={};cl.tomb={};cl.cfgU=0;cl.cfgH=''}
+   if(ch==='merge'){clJoinCfg(rm.cfg);joined=true}
+   else if(ch==='cloud'){D.tx=[];D.fixed=[];cl.base={};cl.tomb={};cl.cfgU=0;cl.cfgH=''}
    else if(ch==='device'){const now=Date.now();for(const k of Object.keys(cl.base))cl.base[k].u=now;cl.cfgU=now;
     for(const k of [...(rm.tx||[]).map(x=>'t:'+x.r.id),...(rm.fx||[]).map(x=>'f:'+x.r.id)])if(!cl.base[k])cl.tomb[k]=now;
     rm={...rm,tomb:{},cfgU:0}}
   }
   const res=rm?clMerge(rm):{changed:false,up:true};
+  if(joined){res.changed=true;res.up=true}
+  seq=S.clSeq||0; /* o que mudar daqui em diante ainda não está neste envio */
   if(res.changed){await clLocalSave();rebuildCats();render()}
   if(res.up||cl.force||!id){
    if(!cl.dir)await clEnsure(tok,true);
@@ -4311,20 +4332,22 @@ async function clSync(mode){
    }
    if(!again){await clPut(tok,await clPack(clDoc()));cl.force=false}
   } else cl.ver=ver||cl.ver;
-  if(!again){cl.setup=true;cl.last=Date.now();cl.pend=false;cl.err=''}
+  if(!again){cl.setup=true;cl.last=Date.now();cl.err='';
+   cl.pend=(S.clSeq||0)!==seq;if(cl.pend)clSoon(500)}
  }catch(e){
   cl.pend=true;cl.err=e.code||'rede';
   if(e.code==='login'||e.code==='senha')clAsk(e.code);
  }finally{
   S.clBusy=false;await clSave();if(clSig()!==sig0)clRefresh();
   if(again)setTimeout(()=>clSync(mode),300);
+  else if(cl.pend&&!cl.err)clSoon(300);
  }
 }
 let clT;
-function clSoon(ms){clearTimeout(clT);clT=setTimeout(()=>clSync(),ms==null?2500:ms)}
+function clSoon(ms){clearTimeout(clT);clT=setTimeout(()=>clSync(),ms==null?300:ms)}
 function clAfterPersist(){
  const cl=S.cl;if(!cl||!cl.on)return;
- clTrack();cl.pend=true;clSave();clSoon();
+ S.clSeq=(S.clSeq||0)+1;clTrack();cl.pend=true;clSave();clSoon();
 }
 /* sessão expirada: avisa e reabre a tela de login do Google */
 function clAsk(code){
@@ -4355,6 +4378,8 @@ async function clAuthBack(){
 /* depois do login: se já existe banco na nuvem e há dados aqui, o usuário escolhe */
 async function clStart(){
  const cl=S.cl;if(cl.setup){clSync();return}
+ if(S.clStarting||dlgOpen)return;
+ S.clStarting=true;S.clStartAt=Date.now();
  try{
   if(!navigator.onLine)throw clErr('rede');
   const tok=await clToken(),id=await clEnsure(tok,false);
@@ -4365,6 +4390,7 @@ async function clStart(){
    {t:'Usar o da nuvem',fn:()=>{saveSnap();S.clFirst='cloud';clSync('first')}},
    {t:'Usar o deste aparelho',fn:()=>{saveSnap();S.clFirst='device';clSync('first')}}]);
  }catch(e){cl.err=e.code||'rede';clSave();clRefresh()}
+ finally{S.clStarting=false}
 }
 function clPwDlg(){
  const d=$('#dlg')||document.body.appendChild(Object.assign(document.createElement('div'),{id:'dlg'}));
@@ -4429,9 +4455,10 @@ async function boot(){
  const clA=CLAUTH();if(clA&&clA.addListener)try{clA.addListener('driveAuth',()=>clAuthBack())}catch(e){}
  window.addEventListener('online',()=>{if(S.cl.on)clSync()});
  document.addEventListener('resume',()=>{clAuthBack().then(()=>{if(S.cl.on)clSync()})});
- setInterval(()=>{if(S.cl.on&&!document.hidden)clSync()},60000);
+ setInterval(()=>{if(S.cl.on&&!document.hidden)clSync()},4000);
+ document.addEventListener('pause',()=>{if(S.cl.on&&S.cl.pend)clSync()});
  setInterval(()=>{checkAlerts();autoBackupTick();refreshToday();updAutoTick('tick')},60000);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(S.cl.on)clAuthBack().then(()=>clSync());checkAlerts();autoBackupTick();refreshToday();updAutoTick('show')}});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden&&S.cl.on&&S.cl.pend)clSync();if(!document.hidden){if(S.cl.on)clAuthBack().then(()=>clSync());checkAlerts();autoBackupTick();refreshToday();updAutoTick('show')}});
 }
 try{applyTheme(localStorage.getItem('mb_theme')||'roxo')}catch(e){applyTheme('roxo')}
 try{setLang(localStorage.getItem('mb_lang')||'pt')}catch(e){setLang('pt')}
